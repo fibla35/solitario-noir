@@ -22,7 +22,23 @@ const T = {
     howMJ:'Toca dos fichas iguales que estén libres: sin ficha encima y con un lado despejado.',
     intro:'El caso', start:'Empezar', solvedBadge:'Resuelto', progress:'{a} de {b} pistas',
     tagline:'Cada partida ganada te da una pista.',
-    melody:'Melodía', tr_auto:'Variadas', tr_hotel:'Balada del Gran Hotel', tr_rag:'Ragtime de salón', tr_blues:'Blues de medianoche', tr_waltz:'Vals del teatro', tr_swing:'Swing del puerto'
+    melody:'Melodía', tr_auto:'Variadas', tr_hotel:'Balada del Gran Hotel', tr_rag:'Ragtime de salón', tr_blues:'Blues de medianoche', tr_waltz:'Vals del teatro', tr_swing:'Swing del puerto',
+    gotit:'¡Entendido!', next:'Siguiente', replayTut:'Repetir los tutoriales',
+    tp1:'Esta es la carta de abajo. Puedes jugar cualquier carta libre que sea una más o una menos. La K enlaza con el As.',
+    tp2:'Esta carta encaja. ¡Tócala!',
+    tp3:'Cuando no puedas jugar ninguna, toca el mazo para sacar otra carta.',
+    tp4:'Si te atascas, aquí tienes ayudas: deshacer, comodín, ver la siguiente carta y barajar. Cuestan monedas.',
+    kl1:'Toca una carta y se moverá sola al mejor sitio. Prueba con esta.',
+    kl2:'Toca el mazo para sacar cartas nuevas.',
+    kl3:'Gana subiendo cada palo aquí arriba, del As al Rey.',
+    kl4:'Puedes deshacer gratis, empezar otra partida o terminar sola cuando todo esté destapado.',
+    mj1:'Junta dos fichas iguales que estén libres. Empieza tocando esta.',
+    mj2:'Y ahora toca su pareja.',
+    mj3:'Las fichas oscuras están bloqueadas: tienen otra encima o no tienen ningún lado libre.',
+    mj4:'Si te atascas: deshacer, pista y barajar.',
+    daily:'Reto del día', dailyD:'Una partida nueva cada día. Si juegas días seguidos, el premio crece. ¡El día 7 hay cofre!',
+    day:'Día', streak:'Racha', dayS:'día', daysP:'días', play1:'Jugar', playAgain:'Jugar otra vez', comeBack:'Ya lo has hecho hoy. Vuelve mañana para seguir la racha.',
+    dailyWin:'¡Reto superado!', streakBonus:'Premio de racha', newB:'Nuevo'
   },
   ca: {
     play:'Casos', free:'Partida lliure', settings:'Ajustos', back:'Tornar',
@@ -46,7 +62,23 @@ const T = {
     howMJ:'Toca dues fitxes iguals que estiguin lliures: sense cap fitxa a sobre i amb un costat lliure.',
     intro:'El cas', start:'Començar', solvedBadge:'Resolt', progress:'{a} de {b} pistes',
     tagline:'Cada partida guanyada et dona una pista.',
-    melody:'Melodia', tr_auto:'Variades', tr_hotel:'Balada del Gran Hotel', tr_rag:'Ragtime de saló', tr_blues:'Blues de mitjanit', tr_waltz:'Vals del teatre', tr_swing:'Swing del port'
+    melody:'Melodia', tr_auto:'Variades', tr_hotel:'Balada del Gran Hotel', tr_rag:'Ragtime de saló', tr_blues:'Blues de mitjanit', tr_waltz:'Vals del teatre', tr_swing:'Swing del port',
+    gotit:'Entesos!', next:'Següent', replayTut:'Repetir els tutorials',
+    tp1:'Aquesta és la carta de baix. Pots jugar qualsevol carta lliure que sigui una més o una menys. La K enllaça amb l\'As.',
+    tp2:'Aquesta carta encaixa. Toca-la!',
+    tp3:'Quan no en puguis jugar cap, toca el munt per treure una altra carta.',
+    tp4:'Si t\'encalles, aquí tens ajudes: desfer, comodí, veure la carta següent i barrejar. Costen monedes.',
+    kl1:'Toca una carta i es mourà sola al millor lloc. Prova amb aquesta.',
+    kl2:'Toca el munt per treure cartes noves.',
+    kl3:'Guanyes pujant cada pal aquí dalt, de l\'As al Rei.',
+    kl4:'Pots desfer gratis, començar una altra partida o acabar sol quan tot estigui destapat.',
+    mj1:'Ajunta dues fitxes iguals que estiguin lliures. Comença tocant aquesta.',
+    mj2:'I ara toca la seva parella.',
+    mj3:'Les fitxes fosques estan bloquejades: en tenen una altra a sobre o no tenen cap costat lliure.',
+    mj4:'Si t\'encalles: desfer, pista i barrejar.',
+    daily:'Repte del dia', dailyD:'Una partida nova cada dia. Si jugues dies seguits, el premi creix. El dia 7 hi ha cofre!',
+    day:'Dia', streak:'Ratxa', dayS:'dia', daysP:'dies', play1:'Jugar', playAgain:'Tornar a jugar', comeBack:'Avui ja l\'has fet. Torna demà per seguir la ratxa.',
+    dailyWin:'Repte superat!', streakBonus:'Premi de ratxa', newB:'Nou'
   }
 };
 

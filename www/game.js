@@ -2,7 +2,7 @@
 // ---------- utilidades ----------
 const A = n => 'assets/' + n + '.webp';
 const app = document.getElementById('app');
-const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', back: 0, draw3: false, unlockAll: false, cases: {} });
+const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', daily: { last: '', streak: 0 }, back: 0, draw3: false, unlockAll: false, cases: {} });
 let S; try { S = Object.assign(def(), JSON.parse(localStorage.getItem('snsol') || '{}')); } catch (e) { S = def(); }
 if (S.music === false) { S.vm = 0; } if (S.sfx === false) { S.vs = 0; } delete S.music; delete S.sfx;
 const save = () => { try { localStorage.setItem('snsol', JSON.stringify(S)); } catch (e) {} };
@@ -135,17 +135,76 @@ function place(el, x, y, z, down) { el.style.left = x + 'px'; el.style.top = y +
 const STAMP = { st_pista: { ca: 'Pista nova', en: 'New clue' }, st_inocente: { ca: 'Innocent', en: 'Innocent' }, st_culpable: { ca: 'Culpable', en: 'Guilty' } };
 const stamp = k => `<img class="stamp" src="${A(S.lang === 'es' ? k : k + '_' + S.lang)}" alt="${esc(S.lang === 'es' ? '' : STAMP[k][S.lang])}">`;
 
+// ---------- tutorial guiado ----------
+let COACH = null;
+const cev = n => { if (COACH) COACH.ev(n); };
+function coach(steps) {
+  if (COACH) COACH.stop();
+  const box = document.createElement('div'); box.className = 'coach';
+  box.innerHTML = `<div class="ring"></div><div class="bub panel"><p></p><div class="cbt"><button class="btn" id="cn"></button><button class="skip" id="cs">✕</button></div></div>`;
+  app.appendChild(box); let i = -1;
+  const ring = box.querySelector('.ring'), bub = box.querySelector('.bub'), p = bub.querySelector('p'), bn = box.querySelector('#cn');
+  const api = { ev(n) { const st = steps[i]; if (st && st.wait === n) setTimeout(show, 350); }, stop() { box.remove(); if (COACH === api) COACH = null; } };
+  function show() {
+    i++; while (i < steps.length && steps[i].skip && steps[i].skip()) i++;
+    if (i >= steps.length) { api.stop(); return; }
+    const st = steps[i], el = st.el && st.el();
+    p.textContent = st.text; bn.style.display = st.wait ? 'none' : ''; bn.textContent = i === steps.length - 1 ? t('gotit') : t('next');
+    const ar = app.getBoundingClientRect();
+    if (el) {
+      const r = el.getBoundingClientRect(), pad = 6;
+      Object.assign(ring.style, { display: '', left: (r.left - ar.left - pad) + 'px', top: (r.top - ar.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+      box.classList.remove('full');
+      const cy = (r.top + r.bottom) / 2 - ar.top, low = cy < ar.height * .62;
+      bub.style.top = low ? '' : '70px'; bub.style.bottom = low ? '112px' : '';
+    } else { ring.style.display = 'none'; box.classList.add('full'); bub.style.top = '35%'; bub.style.bottom = ''; }
+  }
+  bn.addEventListener('click', () => { sfx('tap'); show(); });
+  box.querySelector('#cs').addEventListener('click', () => { sfx('tap'); api.stop(); });
+  COACH = api; setTimeout(show, 450); return api;
+}
+function tutOnce(key, steps) { if (S['tut_' + key]) return; S['tut_' + key] = 1; save(); coach(steps); }
+
+// ---------- reto del día ----------
+const REW = [50, 75, 100, 125, 150, 200, 300];
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T12:00:00') - Date.parse(a + 'T12:00:00')) / 864e5);
+const dailyDone = () => S.daily.last === today();
+const streakNow = () => { const D = S.daily; if (!D.last) return 0; return dayDiff(D.last, today()) <= 1 ? D.streak : 0; };
+const dayNum = () => Math.floor(Date.parse(today() + 'T12:00:00') / 864e5);
+const dailyMode = () => dayNum() % 2 ? 'M' : 'T';
+function showDaily() {
+  const st = streakNow(), done = dailyDone(), m = dailyMode();
+  const cyc = done ? (st - 1) % 7 : st % 7;
+  const days = REW.map((c, i) => `<div class="dday ${i < cyc || (done && i === cyc) ? 'got' : ''} ${i === cyc ? 'cur' : ''}"><span>${t('day')} ${i + 1}</span><img src="${A(i === 6 ? 'ic_chest' : 'ic_coins')}" alt=""><b>${c}</b></div>`).join('');
+  const r = go(`<div class="shade"></div>${bar(t('daily'))}<div class="scroll"><div style="min-height:18vh"></div><div class="panel" style="text-align:center">
+    <img src="${A('ic_daily')}" style="width:84px" alt="">
+    <h3 style="margin:4px 0;font:400 26px Limelight;color:var(--gold)">${t('daily')}</h3>
+    <div class="muted">${t('dailyD')}</div>
+    <div class="dmode"><img src="${A(m === 'T' ? 'fig_h_Q' : 'mj_0')}" alt=""><b>${t(m === 'T' ? 'tripeaks' : 'mahjong')}</b></div>
+    <div class="streak">${t('streak')}: <b>${st}</b> ${st === 1 ? t('dayS') : t('daysP')}</div>
+    <div class="days">${days}</div>
+    <button class="btn ${done ? 'black' : ''}" id="go">${done ? t('playAgain') : t('play1')}</button>
+    ${done ? `<div class="muted" style="margin-top:8px">${t('comeBack')}</div>` : ''}</div></div>`, '', 'bg_title');
+  onClick(r, '#bk', showTitle); onClick(r, '#go', playDaily);
+}
+function playDaily() {
+  const n = dayNum(), ctx = { daily: true };
+  if (dailyMode() === 'T') playTriPeaks(SEEDS.normal[n % SEEDS.normal.length], ctx); else playMahjong('medium', 90000 + n, ctx);
+}
+const exitTo = ctx => ctx && ctx.daily ? showDaily() : ctx ? showCase(ctx.ci) : showFree();
+
 // ---------- pantalla de título ----------
 function showTitle() {
   music(true);
-  const r = go(`<div class="shade"></div><div class="bar"><div style="flex:1"></div>${coinsHtml()}</div>
+  const r = go(`<div class="shade"></div><div class="bar"><button class="ib" id="b3" aria-label="${t('settings')}"><img src="${A('ic_settings')}" style="width:30px" alt=""></button><div style="flex:1"></div>${coinsHtml()}</div>
    <img class="logo" src="${A(LOGO[S.lang])}" alt="Solitario Noir">
    <p class="muted" style="position:relative;text-align:center;margin:6px 20px;text-shadow:0 1px 3px #000">${t('tagline')}</p>
    <div style="flex:1"></div>
    <div class="col" style="position:relative;padding:0 34px max(28px,env(safe-area-inset-bottom))">
-    <button class="btn" id="b1">${t('play')}</button><button class="btn red" id="b2">${t('free')}</button><button class="btn black" id="b3">${t('settings')}</button>
+    <button class="btn" id="b1">${t('play')}</button><button class="btn red" id="b4">${t('daily')}${dailyDone() ? '' : `<span class="dot">${t('newB')}</span>`}</button><button class="btn black" id="b2">${t('free')}</button>
    </div>`, '', 'bg_title');
-  onClick(r, '#b1', showCases); onClick(r, '#b2', showFree); onClick(r, '#b3', showSettings);
+  onClick(r, '#b1', showCases); onClick(r, '#b2', showFree); onClick(r, '#b3', showSettings); onClick(r, '#b4', showDaily);
 }
 
 // ---------- lista de casos ----------
@@ -189,6 +248,15 @@ function startLevel(ci, lv) {
 }
 function levelWon(ctx, stars, gained) {
   sfx('win');
+  if (ctx && ctx.daily) {
+    let bonus = 0, st = streakNow();
+    if (!dailyDone()) { st = S.daily.last && dayDiff(S.daily.last, today()) === 1 ? S.daily.streak + 1 : 1; bonus = REW[(st - 1) % 7]; S.daily = { last: today(), streak: st }; }
+    setCoins(gained + bonus);
+    const o = modal(`<h3>${t('dailyWin')}</h3><div class="stars">${[1, 2, 3].map(k => `<img src="${A(k <= stars ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</div>
+      ${bonus ? `<img src="${A(bonus >= 300 ? 'ic_chest' : 'ic_coins')}" style="width:90px" alt=""><p>${t('streak')}: <b style="color:var(--gold)">${st}</b> ${st === 1 ? t('dayS') : t('daysP')}<br>${t('streakBonus')}: <b style="color:var(--gold)">+${bonus}</b></p>` : ''}
+      <p>${t('reward')}: <b style="color:var(--gold)">+${gained}</b> ${t('coins')}</p><button class="btn" id="ok">${t('continue')}</button>`);
+    onClick(o, '#ok', showDaily); return;
+  }
   if (!ctx) {
     const o = modal(`<h3>${t('win')}</h3><div class="stars">${[1, 2, 3].map(k => `<img src="${A(k <= stars ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</div>
       <p>${t('reward')}: <b style="color:var(--gold)">+${gained}</b> ${t('coins')}</p><div class="col"><button class="btn" id="ng">${t('newGame')}</button><button class="btn black" id="ex">${t('exit')}</button></div>`);
@@ -209,8 +277,8 @@ function levelLost(ctx, extra) {
   const o = modal(`<h3>${t('lose')}</h3>${extra ? `<button class="btn" id="m5">${extra.label} · ${extra.cost} <img src="${A('ic_coin')}" style="width:22px;vertical-align:middle" alt=""></button><div style="height:10px"></div>` : ''}
    <div class="col"><button class="btn red" id="rt">${t('retry')}</button><button class="btn black" id="ex">${t('exit')}</button></div>`);
   if (extra) onClick(o, '#m5', () => { if (pay(extra.cost)) { o.remove(); extra.fn(); } });
-  onClick(o, '#rt', () => { o.remove(); ctx ? startLevel(ctx.ci, ctx.lv) : freeAgain(); });
-  onClick(o, '#ex', () => ctx ? showCase(ctx.ci) : showFree());
+  onClick(o, '#rt', () => { o.remove(); ctx && ctx.daily ? playDaily() : ctx ? startLevel(ctx.ci, ctx.lv) : freeAgain(); });
+  onClick(o, '#ex', () => exitTo(ctx));
 }
 
 // ---------- tablero de pistas ----------
@@ -278,7 +346,7 @@ function showSettings() {
     <div class="opt" style="display:block"><span>${t('melody')}</span><div class="tracks">${['auto', ...TRACK_IDS].map(k => `<button data-tr="${k}" class="${S.track === k ? 'on' : ''}">${esc(t('tr_' + k))}</button>`).join('')}</div></div>
     <div class="opt" style="display:block"><span>${t('cardBack')}</span><div class="backs">${Array.from({ length: 16 }, (_, i) => `<button data-b="${i}" class="${S.back === i ? 'on' : ''}" style="background-image:url(${A('back_' + i)})" aria-label="${i + 1}"></button>`).join('')}</div></div>
     ${opt(t('unlockAll'), 'unlockAll')}
-    <div style="height:14px"></div><button class="btn black" id="rs">${t('reset')}</button></div></div>`, '', 'bg_office');
+    <div style="height:14px"></div><button class="btn" id="rt">${t('replayTut')}</button><div style="height:10px"></div><button class="btn black" id="rs">${t('reset')}</button></div></div>`, '', 'bg_office');
   onClick(r, '#bk', showTitle);
   onClick(r, '[data-l]', b => { S.lang = b.dataset.l; save(); showSettings(); });
   onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); showSettings(); });
@@ -288,13 +356,14 @@ function showSettings() {
   vs.addEventListener('change', () => sfx('match'));
   onClick(r, '[data-tr]', b => { S.track = b.dataset.tr; save(); r.querySelectorAll('[data-tr]').forEach(x => x.classList.toggle('on', x === b)); musicOn = false; music(true); });
   onClick(r, '[data-b]', b => { S.back = +b.dataset.b; save(); showSettings(); });
+  onClick(r, '#rt', () => { ['tp', 'kl', 'mj'].forEach(k => delete S['tut_' + k]); save(); toast('✓'); });
   onClick(r, '#rs', () => { const o = modal(`<h3>${t('reset')}</h3><p>${t('resetQ')}</p><div class="col"><button class="btn red" id="y">${t('reset')}</button><button class="btn black" id="n">${t('cancel')}</button></div>`, { dismiss: true }); onClick(o, '#n', () => o.remove()); onClick(o, '#y', () => { const l = S.lang; S = def(); S.lang = l; save(); showTitle(); }); });
 }
 
 // ---------- estructura común de partida ----------
 function gameShell(title, tools, bg, ctx) {
   const r = go(`${bar(title)}<div class="hud" id="hud"></div><div id="board" style="--back:url(${A('back_' + S.back)})"></div><div class="tools">${tools.map(x => `<button class="tool" id="${x.id}"><img src="${A(x.ic)}" alt=""><span>${x.l}</span>${x.c ? `<small>${x.c}</small>` : ''}</button>`).join('')}</div>`, '', bg);
-  onClick(r, '#bk', () => ctx ? showCase(ctx.ci) : showFree());
+  onClick(r, '#bk', () => { if (COACH) COACH.stop(); exitTo(ctx); });
   return { r, board: r.querySelector('#board'), hud: r.querySelector('#hud') };
 }
 function howOnce(key, txt) { if (S['how_' + key]) return; S['how_' + key] = 1; save(); const o = modal(`<p style="font-size:18px">${txt}</p><button class="btn" id="ok">OK</button>`); onClick(o, '#ok', () => o.remove()); }
@@ -303,7 +372,7 @@ function howOnce(key, txt) { if (S['how_' + key]) return; S['how_' + key] = 1; s
 const KIDS = []; (function () { for (let p = 0; p < 3; p++) KIDS[p] = [3 + 2 * p, 4 + 2 * p]; for (let i = 0; i < 6; i++) { const p = i >> 1, k = i & 1; KIDS[3 + i] = [9 + 3 * p + k, 10 + 3 * p + k]; } for (let i = 0; i < 9; i++) KIDS[9 + i] = [18 + i, 19 + i]; for (let i = 18; i < 28; i++) KIDS[i] = []; })();
 const UNIT = i => i < 3 ? [3 * i + 1.5, 0] : i < 9 ? [3 * ((i - 3) >> 1) + ((i - 3) & 1) + 1, 1] : i < 18 ? [i - 9 + .5, 2] : [i - 18, 3];
 function playTriPeaks(seed, ctx) {
-  const lvlTitle = ctx ? `${t('level')} ${ctx.lv + 1}` : t('tripeaks');
+  const lvlTitle = ctx && ctx.daily ? t('daily') : ctx ? `${t('level')} ${ctx.lv + 1}` : t('tripeaks');
   const { r, board, hud } = gameShell(lvlTitle, [{ id: 'tu', ic: 'ic_undo', l: t('undo'), c: 5 }, { id: 'tw', ic: 'ic_wild', l: t('wild'), c: 30 }, { id: 'tp', ic: 'ic_peek', l: t('peek'), c: 10 }, { id: 'ts', ic: 'ic_shuffle', l: t('shuffle'), c: 20 }], 'bg_table', ctx);
   const d = deal(seed);
   let G = { T: d.slice(0, 28), rem: Array(28).fill(false), stock: d.slice(29).reverse(), waste: [d[28]], streak: 0, best: 0, gain: 0, peek: false };
@@ -343,18 +412,25 @@ function playTriPeaks(seed, ctx) {
       if (!fits(c)) { el.classList.add('shake'); sfx('bad'); setTimeout(() => el.classList.remove('shake'), 300); return; }
       snap(); G.rem[i] = true; G.waste.push(c); G.streak++; G.best = Math.max(G.best, G.streak); G.gain += Math.min(G.streak, 5); G.peek = false;
       sfx('card'); if (G.streak >= 3 && G.streak % 3 === 0) toast(`${t('combo')} ×${G.streak}`);
-      render(); check(); return;
+      render(); check(); cev('play'); return;
     }
     if (G.stock.includes(c) || el.closest('.cnt')) draw();
   });
-  function draw() { if (!G.stock.length) return; snap(); G.waste.push(G.stock.pop()); G.streak = 0; G.peek = false; sfx('card'); render(); check(); }
+  function draw() { if (!G.stock.length) return; snap(); G.waste.push(G.stock.pop()); G.streak = 0; G.peek = false; sfx('card'); render(); check(); cev('draw'); }
   onClick(r, '#tu', () => { if (!hist.length) return; if (!pay(5)) return; G = JSON.parse(hist.pop()); render(); });
   onClick(r, '#tw', () => { if (top() === 52) return; if (!pay(30)) return; snap(); G.waste.push(52); G.streak = 0; render(); });
   onClick(r, '#tp', () => { if (!G.stock.length || G.peek) return; if (!pay(10)) return; G.peek = true; render(); });
   onClick(r, '#ts', () => { if (G.stock.length < 2) return; if (!pay(20)) return; snap(); shuffleArr(G.stock, rng(Date.now() % 1e9)); render(); });
   const ro = new ResizeObserver(render); ro.observe(board); cleanup = () => ro.disconnect();
   window.__G = () => ({ G, free, fits });
-  render(); howOnce('tp', t('howTP'));
+  render();
+  const elOf = c => [...board.querySelectorAll('.card')].find(e => +e.dataset.c === c);
+  const playable = () => { for (let i = 27; i >= 0; i--) if (free(i) && fits(G.T[i])) return G.T[i]; return null; };
+  tutOnce('tp', [
+    { el: () => elOf(top()), text: t('tp1') },
+    { el: () => elOf(playable()), text: t('tp2'), wait: 'play', skip: () => playable() === null },
+    { el: () => elOf(G.stock[G.stock.length - 1]), text: t('tp3'), wait: 'draw', skip: () => !G.stock.length },
+    { el: () => r.querySelector('.tools'), text: t('tp4') }]);
 }
 
 // ---------- KLONDIKE ----------
@@ -396,15 +472,15 @@ function playKlondike(seed) {
     else G.tab.forEach((col, i) => { const j = col.findIndex(x => x.c === c); if (j >= 0 && col[j].up) { src = { t: 't', i, j }; run = col.slice(j).map(x => x.c); } });
     if (!src) return false;
     const takeOut = () => { if (src.t === 'w') G.waste.pop(); else if (src.t === 'f') G.fd[suit(c)].pop(); else G.tab[src.i].splice(src.j); };
-    if (run.length === 1 && src.t !== 'f' && canFd(c)) { snap(); takeOut(); G.fd[suit(c)].push(c); flipTops(); sfx('match'); render(); win(); return true; }
+    if (run.length === 1 && src.t !== 'f' && canFd(c)) { snap(); takeOut(); G.fd[suit(c)].push(c); flipTops(); sfx('match'); render(); win(); cev('move'); return true; }
     const order = G.tab.map((col, i) => i).filter(i => !(src.t === 't' && src.i === i)).sort((a, b) => (G.tab[a].length ? 0 : 1) - (G.tab[b].length ? 0 : 1));
-    for (const i of order) if (canTab(c, G.tab[i])) { if (rank(c) === 12 && src.t === 't' && src.j === 0) continue; snap(); takeOut(); run.forEach(x => G.tab[i].push({ c: x, up: true })); flipTops(); sfx('card'); render(); return true; }
+    for (const i of order) if (canTab(c, G.tab[i])) { if (rank(c) === 12 && src.t === 't' && src.j === 0) continue; snap(); takeOut(); run.forEach(x => G.tab[i].push({ c: x, up: true })); flipTops(); sfx('card'); render(); cev('move'); return true; }
     return false;
   }
   board.addEventListener('click', e => {
     const el = e.target.closest('.card'), sl = e.target.closest('.slot');
     if (el && G.stock.includes(+el.dataset.c) || sl && !el && parseFloat(sl.style.top) < 20 && parseFloat(sl.style.left) < X(1)) {
-      snap(); if (!G.stock.length) { G.stock = G.waste.reverse(); G.waste = []; } else { for (let n = 0; n < (S.draw3 ? 3 : 1) && G.stock.length; n++) G.waste.push(G.stock.pop()); } sfx('card'); render(); return;
+      snap(); if (!G.stock.length) { G.stock = G.waste.reverse(); G.waste = []; } else { for (let n = 0; n < (S.draw3 ? 3 : 1) && G.stock.length; n++) G.waste.push(G.stock.pop()); } sfx('card'); render(); cev('draw'); return;
     }
     if (!el) return; const c = +el.dataset.c;
     if (!tryMove(c)) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 300); }
@@ -416,7 +492,20 @@ function playKlondike(seed) {
     step();
   });
   const ro = new ResizeObserver(render); ro.observe(board); cleanup = () => ro.disconnect();
-  render(); howOnce('kl', t('howKL'));
+  render();
+  const elOf = c => [...board.querySelectorAll('.card')].find(e => +e.dataset.c === c);
+  function findMove() {
+    const cands = [];
+    if (G.waste.length) cands.push([G.waste[G.waste.length - 1], -1, 1]);
+    G.tab.forEach((col, i) => { const j = col.findIndex(x => x.up); if (j >= 0) { cands.push([col[col.length - 1].c, i, 1]); cands.push([col[j].c, i, col.length - j, j]); } });
+    for (const [c, src, len, j] of cands) { if (len === 1 && canFd(c)) return c; for (let i = 0; i < 7; i++) if (i !== src && canTab(c, G.tab[i]) && !(rank(c) === 12 && j === 0)) return c; }
+    return null;
+  }
+  tutOnce('kl', [
+    { el: () => elOf(findMove()), text: t('kl1'), wait: 'move', skip: () => findMove() === null },
+    { el: () => G.stock.length ? elOf(G.stock[G.stock.length - 1]) : null, text: t('kl2'), wait: 'draw' },
+    { el: () => slots.children[1], text: t('kl3') },
+    { el: () => r.querySelector('.tools'), text: t('kl4') }]);
 }
 
 // ---------- MAHJONG ----------
@@ -445,7 +534,7 @@ function mjAssign(tiles, r) {
   return false;
 }
 function playMahjong(kind, seed, ctx) {
-  const { r, board, hud } = gameShell(ctx ? `${t('level')} ${ctx.lv + 1}` : t('mahjong'), [{ id: 'mu', ic: 'ic_undo', l: t('undo'), c: 5 }, { id: 'mh', ic: 'ic_peek', l: t('hint'), c: 10 }, { id: 'ms', ic: 'ic_shuffle', l: t('shuffle'), c: 20 }], 'bg_mahjong', ctx);
+  const { r, board, hud } = gameShell(ctx && ctx.daily ? t('daily') : ctx ? `${t('level')} ${ctx.lv + 1}` : t('mahjong'), [{ id: 'mu', ic: 'ic_undo', l: t('undo'), c: 5 }, { id: 'mh', ic: 'ic_peek', l: t('hint'), c: 10 }, { id: 'ms', ic: 'ic_shuffle', l: t('shuffle'), c: 20 }], 'bg_mahjong', ctx);
   const LY = layout(kind), rr = rng(seed);
   const tiles = LY.P.map(p => ({ p, gone: false, f: 0 })); mjAssign(tiles, rr);
   tiles.forEach((q, i) => { const d = document.createElement('div'); d.className = 'tile'; d.dataset.i = i; d.innerHTML = `<img alt="">`; board.appendChild(d); q.el = d; });
@@ -472,15 +561,20 @@ function playMahjong(kind, seed, ctx) {
     const el = e.target.closest('.tile'); if (!el) return; const q = tiles[+el.dataset.i];
     if (q.gone || !mjFree(tiles, q)) { el.classList.add('hint'); setTimeout(() => el.classList.remove('hint'), 400); sfx('bad'); return; }
     if (sel === q) { sel = null; render(); return; }
-    if (sel && sel.f === q.f) { hist.push([tiles.indexOf(sel), tiles.indexOf(q)]); sel.gone = q.gone = true; sel = null; sfx('match'); render(); after(); return; }
-    sel = q; sfx('card'); render();
+    if (sel && sel.f === q.f) { hist.push([tiles.indexOf(sel), tiles.indexOf(q)]); sel.gone = q.gone = true; sel = null; sfx('match'); render(); after(); cev('match'); return; }
+    sel = q; sfx('card'); render(); cev('sel');
   });
   onClick(r, '#mu', () => { if (!hist.length || !pay(5)) return; hist.pop().forEach(i => tiles[i].gone = false); sel = null; render(); });
   onClick(r, '#mh', () => { const p = freePairs(); if (!p || !pay(10)) return; helped = true; p.forEach(q => { q.el.classList.add('hint'); setTimeout(() => q.el.classList.remove('hint'), 2200); }); });
   onClick(r, '#ms', () => { if (!pay(20)) return; helped = true; sel = null; mjAssign(tiles, rng(Date.now() % 1e9)); render(); });
   const ro = new ResizeObserver(render); ro.observe(board); cleanup = () => { ro.disconnect(); clearInterval(timer); };
   window.__G = () => ({ tiles, free: q => mjFree(tiles, q) });
-  render(); howOnce('mj', t('howMJ'));
+  render();
+  tutOnce('mj', [
+    { el: () => (freePairs() || [])[0]?.el, text: t('mj1'), wait: 'sel', skip: () => !freePairs() },
+    { el: () => tiles.find(q => q !== sel && !q.gone && sel && q.f === sel.f && mjFree(tiles, q))?.el, text: t('mj2'), wait: 'match', skip: () => !sel },
+    { el: () => tiles.find(q => !q.gone && !mjFree(tiles, q))?.el, text: t('mj3') },
+    { el: () => r.querySelector('.tools'), text: t('mj4') }]);
 }
 
 window.__SN = { showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };

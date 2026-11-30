@@ -21,7 +21,23 @@ T.en = {
   howMJ:'Tap two identical free tiles: nothing on top and one side open.',
   intro:'The case', start:'Start', solvedBadge:'Solved', progress:'{a} of {b} clues',
   tagline:'Every game you win gives you a clue.',
-  melody:'Melody', tr_auto:'Mixed', tr_hotel:'Grand Hotel Ballad', tr_rag:'Parlour Ragtime', tr_blues:'Midnight Blues', tr_waltz:'Theatre Waltz', tr_swing:'Harbour Swing'
+  melody:'Melody', tr_auto:'Mixed', tr_hotel:'Grand Hotel Ballad', tr_rag:'Parlour Ragtime', tr_blues:'Midnight Blues', tr_waltz:'Theatre Waltz', tr_swing:'Harbour Swing',
+  gotit:'Got it!', next:'Next', replayTut:'Replay tutorials',
+  tp1:'This is the bottom card. You can play any free card one higher or lower. King links to Ace.',
+  tp2:'This card fits. Tap it!',
+  tp3:'When you can\'t play any card, tap the stock to draw another one.',
+  tp4:'If you get stuck, here are some helpers: undo, wild card, peek and shuffle. They cost coins.',
+  kl1:'Tap a card and it moves to the best spot by itself. Try this one.',
+  kl2:'Tap the stock to draw new cards.',
+  kl3:'Win by building each suit up here, from Ace to King.',
+  kl4:'Undo is free. You can also start a new game, or auto finish once everything is face up.',
+  mj1:'Match two identical free tiles. Start by tapping this one.',
+  mj2:'Now tap its pair.',
+  mj3:'Dark tiles are blocked: there is a tile on top or neither side is free.',
+  mj4:'If you get stuck: undo, hint and shuffle.',
+  daily:'Daily challenge', dailyD:'A new game every day. Play on consecutive days and the prize grows. Day 7 brings a chest!',
+  day:'Day', streak:'Streak', dayS:'day', daysP:'days', play1:'Play', playAgain:'Play again', comeBack:'Already done today. Come back tomorrow to keep your streak.',
+  dailyWin:'Challenge complete!', streakBonus:'Streak prize', newB:'New'
 };
 (function(){
  const E = {

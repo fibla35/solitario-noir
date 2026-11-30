@@ -152,6 +152,25 @@ html,body{margin:0;height:100%;background:#0b0807;color:var(--ink);font:16px/1.4
 .rng{flex:1 1 62%}
 .vic{justify-content:center;text-align:center}
 .sushead{text-align:center}
+
+.coach{position:absolute;inset:0;z-index:30;pointer-events:none}
+.coach.full{background:#0008}
+.coach .ring{position:absolute;border:3px solid #ffd56a;border-radius:12px;box-shadow:0 0 0 9999px #0008,0 0 20px #ffcf4d;animation:ringp 1.2s ease-in-out infinite}
+@keyframes ringp{50%{border-color:#fff3c4;box-shadow:0 0 0 9999px #0008,0 0 32px #ffcf4d}}
+.coach .bub{position:absolute;left:14px;right:14px;pointer-events:auto;text-align:center;padding:14px 14px 12px}
+.coach .bub p{margin:0 0 10px;font:600 17px/1.4 Lora}
+.cbt{display:flex;align-items:center;gap:8px}.cbt .btn{flex:1;min-height:54px;font-size:19px}
+.coach .skip{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--gold2);background:#1d140e;color:var(--gold);font:700 18px Lora;cursor:pointer}
+.btn .dot{position:absolute;right:16px;top:4px;padding:2px 8px;border-radius:10px;background:#ffd56a;color:#5a0d12;font:700 12px Lora;text-shadow:none}
+.dmode{display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 6px}
+.dmode img{width:48px;height:64px;object-fit:contain}.dmode b{font:400 22px Limelight;color:var(--ink)}
+.streak{font:600 18px Lora;margin:4px 0 10px}.streak b{color:var(--gold);font-size:24px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0 16px}
+.dday{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:8px;background:#0006;border:1px solid #a67a2655;font-size:11px;color:#cdb894}
+.dday img{width:28px;height:28px;object-fit:contain}.dday b{color:var(--gold);font-size:13px}
+.dday.got{background:#a67a2655;border-color:var(--gold)}.dday.got img{filter:none}
+.dday.cur{box-shadow:0 0 0 2px #ffd56a,0 0 12px #ffcf4d}
+.dday:not(.got) img{filter:grayscale(.6) brightness(.8)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
