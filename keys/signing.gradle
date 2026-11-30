@@ -1,0 +1,12 @@
+// Firma fija para las APK de prueba: así cada APK nueva actualiza a la anterior.
+android {
+    signingConfigs {
+        debug {
+            storeFile file("${rootDir}/../keys/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+    buildTypes { debug { signingConfig signingConfigs.debug } }
+}

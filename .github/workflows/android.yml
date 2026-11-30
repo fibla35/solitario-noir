@@ -24,20 +24,7 @@ jobs:
       - run: npx cap sync android
       - name: Firma fija y versión que sube sola (para poder actualizar sin desinstalar)
         run: |
-          cat >> android/app/build.gradle <<'GRADLE'
-
-android {
-    signingConfigs {
-        debug {
-            storeFile file("${rootDir}/../keys/debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
-        }
-    }
-    buildTypes { debug { signingConfig signingConfigs.debug } }
-}
-GRADLE
+          echo "apply from: '../../keys/signing.gradle'" >> android/app/build.gradle
           sed -i "s/versionCode [0-9]*/versionCode $((100 + GITHUB_RUN_NUMBER))/; s/versionName \"[^\"]*\"/versionName \"2.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
