@@ -21,7 +21,8 @@ const T = {
     howKL:'Toca una carta y se moverá sola al mejor sitio. Toca el mazo para robar.',
     howMJ:'Toca dos fichas iguales que estén libres: sin ficha encima y con un lado despejado.',
     intro:'El caso', start:'Empezar', solvedBadge:'Resuelto', progress:'{a} de {b} pistas',
-    tagline:'Cada partida ganada te da una pista.'
+    tagline:'Cada partida ganada te da una pista.',
+    melody:'Melodía', tr_auto:'Variadas', tr_hotel:'Balada del Gran Hotel', tr_rag:'Ragtime de salón', tr_blues:'Blues de medianoche', tr_waltz:'Vals del teatro', tr_swing:'Swing del puerto'
   },
   ca: {
     play:'Casos', free:'Partida lliure', settings:'Ajustos', back:'Tornar',
@@ -44,7 +45,8 @@ const T = {
     howKL:'Toca una carta i es mourà sola al millor lloc. Toca el munt per robar.',
     howMJ:'Toca dues fitxes iguals que estiguin lliures: sense cap fitxa a sobre i amb un costat lliure.',
     intro:'El cas', start:'Començar', solvedBadge:'Resolt', progress:'{a} de {b} pistes',
-    tagline:'Cada partida guanyada et dona una pista.'
+    tagline:'Cada partida guanyada et dona una pista.',
+    melody:'Melodia', tr_auto:'Variades', tr_hotel:'Balada del Gran Hotel', tr_rag:'Ragtime de saló', tr_blues:'Blues de mitjanit', tr_waltz:'Vals del teatre', tr_swing:'Swing del port'
   }
 };
 

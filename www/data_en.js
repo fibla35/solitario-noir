@@ -20,7 +20,8 @@ T.en = {
   howKL:'Tap a card and it moves to the best spot by itself. Tap the stock to draw.',
   howMJ:'Tap two identical free tiles: nothing on top and one side open.',
   intro:'The case', start:'Start', solvedBadge:'Solved', progress:'{a} of {b} clues',
-  tagline:'Every game you win gives you a clue.'
+  tagline:'Every game you win gives you a clue.',
+  melody:'Melody', tr_auto:'Mixed', tr_hotel:'Grand Hotel Ballad', tr_rag:'Parlour Ragtime', tr_blues:'Midnight Blues', tr_waltz:'Theatre Waltz', tr_swing:'Harbour Swing'
 };
 (function(){
  const E = {

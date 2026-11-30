@@ -2,8 +2,9 @@
 // ---------- utilidades ----------
 const A = n => 'assets/' + n + '.webp';
 const app = document.getElementById('app');
-const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, music: true, sfx: true, back: 0, draw3: false, unlockAll: false, cases: {} });
+const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', back: 0, draw3: false, unlockAll: false, cases: {} });
 let S; try { S = Object.assign(def(), JSON.parse(localStorage.getItem('snsol') || '{}')); } catch (e) { S = def(); }
+if (S.music === false) { S.vm = 0; } if (S.sfx === false) { S.vs = 0; } delete S.music; delete S.sfx;
 const save = () => { try { localStorage.setItem('snsol', JSON.stringify(S)); } catch (e) {} };
 const t = k => (T[S.lang] || T.es)[k] ?? T.es[k] ?? k;
 const L = o => o[S.lang] ?? o.es;
@@ -31,36 +32,87 @@ function modal(html, opts = {}) {
 const onClick = (root, sel, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener('click', e => { sfx('tap'); fn(el, e); }));
 
 // ---------- sonido (sintetizado por código) ----------
-let AC = null, musicOn = false, musicT = null;
-function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
-function tone(f, t0, d, v, type = 'triangle', cut = 1600) {
-  const a = ac(); if (!a) return;
-  const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
-  lp.type = 'lowpass'; lp.frequency.value = cut; o.type = type; o.frequency.value = f;
-  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-  o.connect(lp); lp.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + d + 0.05);
+let AC = null, BUS = null, musicOn = false, schedT = null, nextBar = 0, barN = 0, curTrack = null, trackStart = 0;
+const vol = v => Math.pow(Math.max(0, Math.min(100, v)) / 100, 1.4);
+function ac() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; return null; }
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(AC.destination);
+    const music = AC.createGain(), fx = AC.createGain(), rev = AC.createConvolver(), wet = AC.createGain();
+    const len = AC.sampleRate * 2.2, buf = AC.createBuffer(2, len, AC.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    rev.buffer = buf; wet.gain.value = .22; music.connect(comp); music.connect(rev); rev.connect(wet); wet.connect(comp); fx.connect(comp);
+    BUS = { music, fx }; applyVol();
+  }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
 }
-function sfx(k) {
-  if (!S.sfx) return; const a = ac(); if (!a) return; const n = a.currentTime;
-  if (k === 'tap') tone(520, n, .07, .04, 'sine');
-  else if (k === 'card') { tone(300, n, .06, .05, 'triangle', 900); }
-  else if (k === 'match') { tone(659, n, .25, .05, 'sine'); tone(988, n + .06, .3, .035, 'sine'); }
-  else if (k === 'bad') tone(150, n, .18, .06, 'triangle', 500);
-  else if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, n + i * .12, .6, .05, 'triangle', 2200));
-  else if (k === 'stamp') { tone(90, n, .25, .12, 'sine', 300); }
+function applyVol() { if (!BUS) return; BUS.music.gain.value = vol(S.vm) * 1.1; BUS.fx.gain.value = vol(S.vs) * 1.2; }
+function voice(f, t0, d, v, type, cut, dest) {
+  const a = AC, o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = cut; o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(lp); lp.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + d + 0.05);
 }
 const midi = m => 440 * Math.pow(2, (m - 69) / 12);
-const PROG = [[50, 53, 57, 60, 64], [43, 53, 57, 59, 64], [48, 52, 55, 59, 62], [45, 49, 55, 58, 61]];
-let bar_i = 0;
-function musicBar() {
-  const a = ac(); if (!a || !musicOn) return; const n = a.currentTime + .05, B = 2.6, ch = PROG[bar_i % 4];
-  tone(midi(ch[0] - 12), n, 1.1, .07, 'sine', 400); tone(midi(ch[0] - 5), n + B / 2, 1.0, .055, 'sine', 400);
-  [[0, .55], [B * .5, .35], [B * .875, .25]].forEach(([o, v]) => ch.slice(1).forEach(m => tone(midi(m), n + o, 1.6, .016 * v * 2, 'triangle', 1100)));
-  if (Math.random() < .7) { const sc = [62, 65, 67, 69, 72, 74]; let tt = n + B * .25; for (let i = 0; i < 3; i++) { if (Math.random() < .7) tone(midi(sc[Math.floor(Math.random() * sc.length)]), tt, .9, .018, 'sine', 1400); tt += B * (.2 + Math.random() * .15); } }
-  bar_i++; musicT = setTimeout(musicBar, B * 1000);
+function piano(m, t, dur, v) { const d = Math.min(2.6, dur + .7); voice(midi(m), t, d, v, 'triangle', 2100, BUS.music); voice(midi(m) * 2, t, d * .6, v * .22, 'sine', 2400, BUS.music); }
+function bass(m, t, dur, v) { voice(midi(m), t, dur + .25, v, 'sine', 500, BUS.music); voice(midi(m), t, dur * .5, v * .35, 'triangle', 700, BUS.music); }
+function sfx(k) {
+  if (!S.vs) return; const a = ac(); if (!a) return; const n = a.currentTime, D = BUS.fx;
+  if (k === 'tap') voice(520, n, .08, .16, 'sine', 1800, D);
+  else if (k === 'card') voice(330, n, .08, .22, 'triangle', 1200, D);
+  else if (k === 'match') { voice(659, n, .3, .2, 'sine', 2400, D); voice(988, n + .06, .35, .14, 'sine', 2400, D); }
+  else if (k === 'bad') voice(150, n, .2, .25, 'triangle', 500, D);
+  else if (k === 'win') [523, 659, 784, 1047].forEach((f, i) => voice(f, n + i * .12, .7, .18, 'triangle', 2400, D));
+  else if (k === 'stamp') voice(85, n, .3, .45, 'sine', 300, D);
 }
-function music(on) { musicOn = on && S.music; clearTimeout(musicT); if (musicOn) musicBar(); }
-document.addEventListener('pointerdown', () => { if (S.music && !musicOn) music(true); }, { once: false });
+// acordes: raíz + intervalos, voicing en la zona media (sin agudos)
+const NOTE = { C: 48, Db: 49, D: 50, Eb: 51, E: 52, F: 53, Gb: 54, G: 55, Ab: 56, A: 57, Bb: 58, B: 59 };
+const Q = { M7: [0, 4, 7, 11], m7: [0, 3, 7, 10], d7: [0, 4, 7, 10], M6: [0, 4, 7, 9], m: [0, 3, 7], M: [0, 4, 7], m6: [0, 3, 7, 9], d9: [0, 4, 10, 14], m9: [0, 3, 10, 14] };
+function chord(s) { const [, r, q] = s.match(/^([A-G]b?)(.*)$/); const root = NOTE[r]; const iv = Q[q] || Q.M; return { root, notes: iv.map(i => { let n = root + i; while (n < 55) n += 12; while (n > 67) n -= 12; return n; }).sort((a, b) => a - b) }; }
+const TRACKS = {
+  hotel: { bpm: 64, bar: 4, sw: 0, prog: 'Dm9 Gd9 CM7 Ad7 Dm9 BbM7 Em7 Ad7', bass: [[0, 2], [2, 2]], comp: [[0, 1.6, .55], [2.5, 1.2, .35]], rh: [[0, 1.5], [1.5, .5], [2, 1], [3, 1]], seed: 3 },
+  rag: { bpm: 92, bar: 4, sw: 0, prog: 'CM6 CM6 Ad7 Ad7 Dd7 Gd7 CM6 Gd7', bass: [[0, .5, 0], [2, .5, 7]], comp: [[1, .4, .5], [3, .4, .5]], rh: [[0, .5], [.5, .5], [1.5, 1], [2.5, .5], [3, 1]], seed: 7 },
+  blues: { bpm: 68, bar: 4, sw: .64, prog: 'Bbd7 Ebd7 Bbd7 Bbd7 Ebd7 Ebd7 Bbd7 Gd7 Cm7 Fd7 Bbd7 Fd7', walk: true, comp: [[1, .5, .45], [3, .5, .45]], rh: [[0, 1.5], [2, .5], [2.5, 1.5]], seed: 11 },
+  waltz: { bpm: 84, bar: 3, sw: 0, prog: 'Am Ed7 Am Dm Gd7 CM Ed7 Am', bass: [[0, 1]], comp: [[1, .7, .45], [2, .7, .4]], rh: [[0, 2], [2, 1]], seed: 5 },
+  swing: { bpm: 100, bar: 4, sw: .64, prog: 'CM6 Ad7 Dm7 Gd7 Em7 Ad7 Dm7 Gd7', walk: true, comp: [[0, .4, .4], [1.5, .9, .45]], rh: [[0, 1], [1.5, .5], [2, .5], [2.5, 1.5]], seed: 9 }
+};
+const TRACK_IDS = Object.keys(TRACKS);
+function trackMel(tr) {
+  if (tr.mel) return tr.mel; const r = rng(tr.seed * 977); const pat = () => tr.rh.map(([b, d]) => [b, Math.floor(r() * 4), d, r() < .18]);
+  const A = [pat(), pat(), pat(), pat()], B = [pat(), pat(), pat(), pat()]; tr.mel = [A, B]; tr.chords = tr.prog.split(' ').map(chord); return tr.mel;
+}
+function playBar(tr, t, n) {
+  const mel = trackMel(tr), ch = tr.chords[n % tr.chords.length], beat = 60 / tr.bpm, loop = Math.floor(n / tr.chords.length);
+  const T = b => t + (tr.sw && b % 1 ? (Math.floor(b) + tr.sw) : b) * beat;
+  // bajo
+  if (tr.walk) { const steps = [0, 4, 7, 9]; for (let b = 0; b < tr.bar; b++) bass(ch.root - 12 + steps[b % 4] - (b === 3 ? 0 : 0), T(b), beat * .9, .3); }
+  else tr.bass.forEach(([b, d, off]) => bass(ch.root - 12 + (off || 0), T(b), d * beat, .32));
+  // acompañamiento
+  tr.comp.forEach(([b, d, v]) => ch.notes.forEach(m => piano(m, T(b), d * beat, .07 * v * 2)));
+  // melodía: A A B A y un compás de cada cuatro respira; cada tres vueltas solo acordes
+  if (loop % 3 === 2) return;
+  const sec = [0, 1, 0][Math.floor((n % tr.chords.length) / 4)] ^ (loop % 2 && tr.chords.length === 8 ? 1 : 0);
+  const bars = mel[sec][n % 4]; const tones = ch.notes.map(x => x + 12).filter(x => x <= 79);
+  bars.forEach(([b, i, d, rest]) => { if (!rest) piano(tones[i % tones.length], T(b), d * beat, .16); });
+}
+function pickTrack() { return S.track && S.track !== 'auto' ? S.track : TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)]; }
+function sched() {
+  if (!musicOn || !AC) return;
+  while (nextBar < AC.currentTime + 1.2) {
+    if (S.track === 'auto' && AC.currentTime - trackStart > 150) { let nt; do nt = pickTrack(); while (nt === curTrack && TRACK_IDS.length > 1); curTrack = nt; barN = 0; trackStart = AC.currentTime; nextBar += 1.5; }
+    const tr = TRACKS[curTrack]; playBar(tr, nextBar, barN++); nextBar += tr.bar * 60 / tr.bpm;
+  }
+  schedT = setTimeout(sched, 250);
+}
+function music(on) {
+  const want = on && S.vm > 0; clearTimeout(schedT);
+  if (!want) { musicOn = false; return; }
+  const a = ac(); if (!a) return; applyVol();
+  if (musicOn && curTrack && (S.track === 'auto' || S.track === curTrack)) { sched(); return; }
+  musicOn = true; curTrack = pickTrack(); barN = 0; nextBar = a.currentTime + .15; trackStart = a.currentTime; sched();
+}
+document.addEventListener('pointerdown', () => { ac(); if (S.vm > 0 && !musicOn) music(true); });
 
 // ---------- cartas ----------
 const RL = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], SU = ['s', 'h', 'd', 'c'];
@@ -120,7 +172,7 @@ function showCase(ci, fresh) {
   }).join('');
   const r = go(`<div class="shade"></div>${bar(L(c.title))}
    <div class="scroll"><div style="flex:1;min-height:30vh"></div>
-    <div class="panel"><div class="muted" style="margin-bottom:6px">${esc(L(c.intro))}</div>
+    <div class="panel"><div class="muted intro">${esc(L(c.intro))}</div>
      <div class="path">${nodes}</div>
      <div class="col" style="margin-top:18px"><button class="btn black" id="board">${t('board')} · ${done}/10</button>
      <button class="btn red" id="acc" ${done < 10 ? 'disabled' : ''}>${st.solved ? t('solved') : t('accuse')}</button>
@@ -168,8 +220,8 @@ function showBoard(ci) {
   const v = c.people[5];
   const notes = clues.map((txt, i) => st.stars[i] ? `<div class="cn"><img class="pin" src="${A(['pin_r', 'pin_g', 'pin_b'][i % 3])}" alt=""><b>${i + 1}</b>${esc(txt)}</div>` : `<div class="cn lk"><b>${i + 1}</b>· · ·</div>`).join('');
   const r = go(`${bar(t('board'))}<div class="scroll">
-    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px" class="panel"><img src="${A('sus_' + c.id + '_5')}" style="width:74px" alt=""><div><b style="color:var(--gold)">${t('victim')}</b><br>${esc(v.n)}<div class="muted">${esc(L(v.r))}</div></div></div>
-    <div class="panel" style="background:#140d09b0"><b style="font:400 20px Limelight;color:var(--gold)">${t('suspects')}</b><div class="muted" style="margin-bottom:8px">${t('tapCross')}</div><div class="sgrid">${sus}</div></div>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px" class="panel vic"><img src="${A('sus_' + c.id + '_5')}" style="width:74px" alt=""><div><b style="color:var(--gold)">${t('victim')}</b><br>${esc(v.n)}<div class="muted">${esc(L(v.r))}</div></div></div>
+    <div class="panel" style="background:#140d09b0"><div class="sushead"><b style="font:400 20px Limelight;color:var(--gold)">${t('suspects')}</b><div class="muted" style="margin-bottom:8px">${t('tapCross')}</div></div><div class="sgrid">${sus}</div></div>
     <div class="clues">${notes}</div></div>`, 'cork');
   onClick(r, '#bk', () => showCase(ci));
   onClick(r, '.sus', b => { const i = +b.dataset.i, k = st.crossed.indexOf(i); k < 0 ? st.crossed.push(i) : st.crossed.splice(k, 1); b.classList.toggle('x'); save(); });
@@ -221,13 +273,20 @@ function showSettings() {
   const opt = (lbl, key) => `<div class="opt"><span>${lbl}</span><div class="seg"><button data-k="${key}" data-v="1" class="${S[key] ? 'on' : ''}">${t('on')}</button><button data-k="${key}" data-v="0" class="${S[key] ? '' : 'on'}">${t('off')}</button></div></div>`;
   const r = go(`<div class="shade"></div>${bar(t('settings'))}<div class="scroll"><div class="panel">
     <div class="opt"><span>${t('lang')}</span><div class="seg">${[['es', 'Español'], ['ca', 'Català'], ['en', 'English']].map(([l, n]) => `<button data-l="${l}" class="${S.lang === l ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-    ${opt(t('music'), 'music')}${opt(t('sfx'), 'sfx')}
+    <div class="opt"><span>${t('music')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vm" value="${S.vm}"><b id="vmv">${S.vm}%</b></div></div>
+    <div class="opt"><span>${t('sfx')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vs" value="${S.vs}"><b id="vsv">${S.vs}%</b></div></div>
+    <div class="opt" style="display:block"><span>${t('melody')}</span><div class="tracks">${['auto', ...TRACK_IDS].map(k => `<button data-tr="${k}" class="${S.track === k ? 'on' : ''}">${esc(t('tr_' + k))}</button>`).join('')}</div></div>
     <div class="opt" style="display:block"><span>${t('cardBack')}</span><div class="backs">${Array.from({ length: 16 }, (_, i) => `<button data-b="${i}" class="${S.back === i ? 'on' : ''}" style="background-image:url(${A('back_' + i)})" aria-label="${i + 1}"></button>`).join('')}</div></div>
     ${opt(t('unlockAll'), 'unlockAll')}
     <div style="height:14px"></div><button class="btn black" id="rs">${t('reset')}</button></div></div>`, '', 'bg_office');
   onClick(r, '#bk', showTitle);
   onClick(r, '[data-l]', b => { S.lang = b.dataset.l; save(); showSettings(); });
-  onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); if (b.dataset.k === 'music') music(S.music); showSettings(); });
+  onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); showSettings(); });
+  const vm = r.querySelector('#vm'), vs = r.querySelector('#vs');
+  vm.addEventListener('input', () => { S.vm = +vm.value; r.querySelector('#vmv').textContent = S.vm + '%'; save(); ac(); applyVol(); if (S.vm > 0 && !musicOn) music(true); if (!S.vm) music(false); });
+  vs.addEventListener('input', () => { S.vs = +vs.value; r.querySelector('#vsv').textContent = S.vs + '%'; save(); ac(); applyVol(); });
+  vs.addEventListener('change', () => sfx('match'));
+  onClick(r, '[data-tr]', b => { S.track = b.dataset.tr; save(); r.querySelectorAll('[data-tr]').forEach(x => x.classList.toggle('on', x === b)); musicOn = false; music(true); });
   onClick(r, '[data-b]', b => { S.back = +b.dataset.b; save(); showSettings(); });
   onClick(r, '#rs', () => { const o = modal(`<h3>${t('reset')}</h3><p>${t('resetQ')}</p><div class="col"><button class="btn red" id="y">${t('reset')}</button><button class="btn black" id="n">${t('cancel')}</button></div>`, { dismiss: true }); onClick(o, '#n', () => o.remove()); onClick(o, '#y', () => { const l = S.lang; S = def(); S.lang = l; save(); showTitle(); }); });
 }
