@@ -2,7 +2,7 @@
 // ---------- utilidades ----------
 const A = n => 'assets/' + n + '.webp';
 const app = document.getElementById('app');
-const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', daily: { last: '', streak: 0 }, back: 0, draw3: false, unlockAll: false, cases: {} });
+const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', daily: { last: '', streak: 0, best: 0 }, vib: true, big: false, chests: [], backs: [], furn: [], klWins: 0, back: 0, draw3: false, unlockAll: false, cases: {} });
 let S; try { S = Object.assign(def(), JSON.parse(localStorage.getItem('snsol') || '{}')); } catch (e) { S = def(); }
 if (S.music === false) { S.vm = 0; } if (S.sfx === false) { S.vs = 0; } delete S.music; delete S.sfx;
 const save = () => { try { localStorage.setItem('snsol', JSON.stringify(S)); } catch (e) {} };
@@ -197,32 +197,68 @@ const exitTo = ctx => ctx && ctx.daily ? showDaily() : ctx ? showCase(ctx.ci) : 
 // ---------- pantalla de título ----------
 function showTitle() {
   music(true);
-  const r = go(`<div class="shade"></div><div class="bar"><button class="ib" id="b3" aria-label="${t('settings')}"><img src="${A('ic_settings')}" style="width:30px" alt=""></button><div style="flex:1"></div>${coinsHtml()}</div>
+  const r = go(`<div class="shade"></div><div class="bar"><button class="ib" id="b3" aria-label="${t('settings')}"><img src="${A('ic_settings')}" style="width:30px" alt=""></button><button class="ib" id="b5" aria-label="${t('office')}"><img src="${A('ic_office')}" style="width:30px" alt=""></button><div style="flex:1"></div>${coinsHtml()}</div>
    <img class="logo" src="${A(LOGO[S.lang])}" alt="Solitario Noir">
    <p class="muted" style="position:relative;text-align:center;margin:6px 20px;text-shadow:0 1px 3px #000">${t('tagline')}</p>
    <div style="flex:1"></div>
    <div class="col" style="position:relative;padding:0 34px max(28px,env(safe-area-inset-bottom))">
     <button class="btn" id="b1">${t('play')}</button><button class="btn red" id="b4">${t('daily')}${dailyDone() ? '' : `<span class="dot">${t('newB')}</span>`}</button><button class="btn black" id="b2">${t('free')}</button>
    </div>`, '', 'bg_title');
-  onClick(r, '#b1', showCases); onClick(r, '#b2', showFree); onClick(r, '#b3', showSettings); onClick(r, '#b4', showDaily);
+  onClick(r, '#b1', showCases); onClick(r, '#b2', showFree); onClick(r, '#b3', showSettings); onClick(r, '#b4', showDaily); onClick(r, '#b5', showOffice);
 }
 
 // ---------- lista de casos ----------
 const caseUnlocked = i => S.unlockAll || i === 0 || cs(CASES[i - 1].id).solved;
+// ---------- estrellas, cofres y trofeos ----------
+const LEVEL_MODES = ['T', 'T', 'T', 'M', 'T', 'T', 'M', 'T', 'T', 'M'];
+const MJ_T = [['small', 'medium', 'medium'], ['medium', 'medium', 'large'], ['medium', 'large', 'large']], TIER = [0, 0, 1, 1, 2, 2];
+const MJ_SIZE = TIER.map(x => MJ_T[x]);
+const MJ_TIME = { small: 150, medium: 240, large: 360 };
+const CHESTS = [{ s: 10, c: 100, k: 'b' }, { s: 25, c: 150, back: 8, k: 'b' }, { s: 40, c: 200, k: 's' }, { s: 60, c: 250, back: 9, k: 's' }, { s: 80, c: 300, k: 's' }, { s: 100, c: 400, back: 10, k: 'g' }, { s: 130, c: 450, k: 'g' }, { s: 155, c: 500, back: 11, k: 'g' }, { s: 180, c: 800, k: 'g' }];
+const TROPHIES = [
+  { id: 'tr_key', how: () => cs('hotel').solved, h: 'h_case', c: 0 }, { id: 'tr_mask', how: () => cs('teatro').solved, h: 'h_case', c: 1 },
+  { id: 'tr_anchor', how: () => cs('puerto').solved, h: 'h_case', c: 2 }, { id: 'tr_ticket', how: () => cs('expreso').solved, h: 'h_case', c: 3 },
+  { id: 'tr_chip', how: () => cs('casino').solved, h: 'h_case', c: 4 }, { id: 'tr_zep', how: () => cs('zepelin').solved, h: 'h_case', c: 5 },
+  { id: 'tr_lens', how: () => totalStars() >= 40, h: 'h_stars', n: 40 }, { id: 'tr_badge', how: () => totalStars() >= 100, h: 'h_stars', n: 100 },
+  { id: 'tr_cup', how: () => totalStars() >= 180, h: 'h_stars', n: 180 }, { id: 'tr_clock', how: () => (S.daily.best || 0) >= 7, h: 'h_streak' },
+  { id: 'tr_photo', how: () => (S.klWins || 0) >= 10, h: 'h_klon' }, { id: 'tr_train', how: () => (S.tpWins || 0) >= 25, h: 'h_tp' },
+  { id: 'tr_roulette', how: () => (S.mjWins || 0) >= 25, h: 'h_mj' }, { id: 'tr_medal', how: () => CASES.filter(c => cs(c.id).perfect).length >= 3, h: 'h_perfect' }];
+const totalStars = () => CASES.reduce((a, c) => a + cs(c.id).stars.reduce((x, y) => x + (y || 0), 0), 0);
+const backOpen = i => i < 4 || CASES.some(c => c.backReward === i && cs(c.id).solved) || (S.backs || []).includes(i);
+function chestBar() {
+  const n = totalStars(), got = S.chests || [], nx = CHESTS.find((c, i) => !got.includes(i)), ready = CHESTS.findIndex((c, i) => !got.includes(i) && n >= c.s);
+  const tgt = nx ? nx.s : 180, pct = ready >= 0 ? 100 : Math.min(100, n / tgt * 100);
+  return `<div class="cbar panel"><img src="${A('ic_star')}" alt=""><div class="cmid"><div>${ready >= 0 ? `<b>${n}</b> ★ · ${t('chestReady')}` : `<b>${n}</b> / ${tgt} ${t('stars')}`}</div><div class="prog"><i style="width:${pct}%"></i></div></div>
+    <button class="chestb ${ready >= 0 ? 'ready' : ''}" id="chest" ${ready >= 0 ? '' : 'disabled'}><img src="${A('chest_' + (nx ? nx.k : 'g'))}" alt=""><span>${ready >= 0 ? t('open') : nx ? nx.s + '★' : '✓'}</span></button></div>`;
+}
+function openChest(after) {
+  const n = totalStars(); S.chests = S.chests || []; const i = CHESTS.findIndex((c, k) => !S.chests.includes(k) && n >= c.s); if (i < 0) return;
+  const ch = CHESTS[i]; S.chests.push(i); if (ch.back != null) { S.backs = S.backs || []; S.backs.push(ch.back); } setCoins(ch.c); save();
+  const tr = TROPHIES.find(x => x.n && x.n <= n && x.n > (i ? CHESTS[i - 1].s : 0) - 1 && x.n <= ch.s);
+  const o = modal(`<img src="${A('chest_' + ch.k + 'o')}" class="chestpop" alt=""><h3>${t('chestTitle')}</h3><p>+<b style="color:var(--gold)">${ch.c}</b> ${t('coins')}</p>
+    ${ch.back != null ? `<div class="newback"><img src="${A('back_' + ch.back)}" alt=""><span>${t('newBack')}</span></div>` : ''}
+    ${tr ? `<div class="newback"><img src="${A(tr.img || tr.id)}" alt=""><span>${t('newTrophy')}</span></div>` : ''}
+    <button class="btn" id="ok">${t('continue')}</button>`);
+  sfx('win'); vib(40); onClick(o, '#ok', () => { o.remove(); after && after(); });
+}
+const starsHtml = n => `<div class="stars">${[1, 2, 3].map(k => `<img src="${A(k <= n ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</div>`;
+const critHtml = crit => Array.isArray(crit) ? `<div class="crit">${crit.map(([l, ok]) => `<div class="${ok ? 'ok' : ''}"><img src="${A(ok ? 'ic_star' : 'ic_star0')}" alt="">${esc(l)}</div>`).join('')}</div>` : '';
+
 function showCases() {
   const items = CASES.map((c, i) => {
-    const st = cs(c.id), n = st.stars.filter(x => x).length, open = caseUnlocked(i);
+    const st = cs(c.id), n = st.stars.filter(x => x).length, open = caseUnlocked(i), sum = st.stars.reduce((a, b) => a + (b || 0), 0);
     return `<button class="cit ${open ? '' : 'lock'}" data-i="${i}"><div class="th" style="background-image:url(${A(c.bg)})"></div>
-     <div><h4>${esc(L(c.title))}</h4><div class="muted">${open ? t('progress').replace('{a}', n).replace('{b}', 10) : t('locked')}</div>
-     ${st.solved ? `<span class="badge">${t('solvedBadge')}</span>` : ''}</div></button>`;
+     <div><h4>${esc(L(c.title))}</h4><div class="diff">${'◆'.repeat(TIER[i] + 1)}${'◇'.repeat(2 - TIER[i])} ${t('diff' + TIER[i])}</div>
+     <div class="muted">${open ? t('progress').replace('{a}', n).replace('{b}', 10) + ` · ${sum}/30 ★` : t('locked')}</div>
+     ${st.solved ? (S.lang === 'es' ? `<img class="cstamp2" src="${A('st_cerrado')}" alt="">` : `<img class="cstamp2" src="${A('st_cerrado_' + S.lang)}" alt="">`) : ''}</div></button>`;
   }).join('') + SOON.map(c => `<div class="cit lock"><div class="th" style="background-image:url(${A(c.bg)})"></div><div><h4>${esc(L(c.title))}</h4><div class="muted">${t('soon')}</div></div></div>`).join('');
-  const r = go(`<div class="shade"></div>${bar(t('cases'))}<div class="clist">${items}</div>`, '', 'bg_map');
-  onClick(r, '#bk', showTitle);
+  const r = go(`<div class="shade"></div>${bar(t('cases'))}<div class="clist">${chestBar()}${items}</div>`, '', 'bg_map');
+  onClick(r, '#bk', showTitle); onClick(r, '#chest', () => openChest(showCases));
   onClick(r, '.cit[data-i]', b => { const i = +b.dataset.i; if (caseUnlocked(i)) showCase(i); else toast(t('locked'), 20); });
 }
 
 // ---------- caso ----------
-function showCase(ci, fresh) {
+function showCase(ci) {
   const c = CASES[ci], st = cs(c.id), done = st.stars.filter(x => x).length;
   const nodes = LEVEL_MODES.map((m, i) => {
     const s = st.stars[i] || 0, open = i === 0 || st.stars[i - 1];
@@ -230,7 +266,7 @@ function showCase(ci, fresh) {
      ${s ? `<span class="st">${[1, 2, 3].map(k => `<img src="${A(k <= s ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</span>` : ''}</button>`;
   }).join('');
   const r = go(`<div class="shade"></div>${bar(L(c.title))}
-   <div class="scroll"><div style="flex:1;min-height:30vh"></div>
+   <div class="scroll"><div style="flex:1;min-height:26vh"></div>
     <div class="panel"><div class="muted intro">${esc(L(c.intro))}</div>
      <div class="path">${nodes}</div>
      <div class="col" style="margin-top:18px"><button class="btn black" id="board">${t('board')} · ${done}/10</button>
@@ -243,38 +279,42 @@ function showCase(ci, fresh) {
 }
 function startLevel(ci, lv) {
   const m = LEVEL_MODES[lv], ctx = { ci, lv };
-  if (m === 'T') playTriPeaks(SEEDS.easy[(ci * 10 + lv) % SEEDS.easy.length], ctx);
-  else playMahjong(lv === 3 && ci < 2 ? 'small' : 'medium', 7000 + ci * 100 + lv, ctx);
+  if (m === 'T') { const L0 = LEVELS[ci][lv]; playTriPeaks(L0.s, ctx, L0); }
+  else { const sz = MJ_SIZE[ci][[3, 6, 9].indexOf(lv)]; playMahjong(sz, 7000 + ci * 100 + lv, ctx); }
 }
-function levelWon(ctx, stars, gained) {
-  sfx('win');
+function levelWon(ctx, stars, gained, crit) {
+  sfx('win'); vib(30);
   if (ctx && ctx.daily) {
     let bonus = 0, st = streakNow();
-    if (!dailyDone()) { st = S.daily.last && dayDiff(S.daily.last, today()) === 1 ? S.daily.streak + 1 : 1; bonus = REW[(st - 1) % 7]; S.daily = { last: today(), streak: st }; }
+    if (!dailyDone()) { st = S.daily.last && dayDiff(S.daily.last, today()) === 1 ? S.daily.streak + 1 : 1; bonus = REW[(st - 1) % 7]; S.daily = { last: today(), streak: st, best: Math.max(st, S.daily.best || 0) }; }
     setCoins(gained + bonus);
-    const o = modal(`<h3>${t('dailyWin')}</h3><div class="stars">${[1, 2, 3].map(k => `<img src="${A(k <= stars ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</div>
+    const o = modal(`<h3>${t('dailyWin')}</h3>${starsHtml(stars)}
       ${bonus ? `<img src="${A(bonus >= 300 ? 'ic_chest' : 'ic_coins')}" style="width:90px" alt=""><p>${t('streak')}: <b style="color:var(--gold)">${st}</b> ${st === 1 ? t('dayS') : t('daysP')}<br>${t('streakBonus')}: <b style="color:var(--gold)">+${bonus}</b></p>` : ''}
       <p>${t('reward')}: <b style="color:var(--gold)">+${gained}</b> ${t('coins')}</p><button class="btn" id="ok">${t('continue')}</button>`);
     onClick(o, '#ok', showDaily); return;
   }
   if (!ctx) {
-    const o = modal(`<h3>${t('win')}</h3><div class="stars">${[1, 2, 3].map(k => `<img src="${A(k <= stars ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</div>
+    if (crit === 'tp') S.tpWins = (S.tpWins || 0) + 1; if (crit === 'mj') S.mjWins = (S.mjWins || 0) + 1; save();
+    const o = modal(`<h3>${t('win')}</h3>${starsHtml(stars)}
       <p>${t('reward')}: <b style="color:var(--gold)">+${gained}</b> ${t('coins')}</p><div class="col"><button class="btn" id="ng">${t('newGame')}</button><button class="btn black" id="ex">${t('exit')}</button></div>`);
     setCoins(gained); onClick(o, '#ng', () => { o.remove(); freeAgain(); }); onClick(o, '#ex', showFree); return;
   }
-  const c = CASES[ctx.ci], st = cs(c.id), first = !st.stars[ctx.lv];
+  const c = CASES[ctx.ci], st = cs(c.id), first = !st.stars[ctx.lv], before = totalStars();
   st.stars[ctx.lv] = Math.max(st.stars[ctx.lv] || 0, stars); setCoins(gained); save();
+  const chestNow = CHESTS.some((ch, i) => !(S.chests || []).includes(i) && totalStars() >= ch.s && before < ch.s);
   const clue = L(c.clues)[ctx.lv];
   const o = modal(`${first ? stamp('st_pista') : `<h3>${t('win')}</h3>`}
-    <div class="stars">${[1, 2, 3].map(k => `<img src="${A(k <= stars ? 'ic_star' : 'ic_star0')}" alt="">`).join('')}</div>
+    ${starsHtml(stars)}${critHtml(crit)}
     <div class="note"><img class="pin" src="${A('pin_r')}" alt=""><b style="font:400 15px Limelight;color:#8e1b20">${t('clue')} ${ctx.lv + 1}</b><br>${esc(clue)}</div>
     <p class="muted">${t('reward')}: <b style="color:var(--gold)">+${gained}</b> ${t('coins')}</p>
+    ${chestNow ? `<button class="btn red" id="chest">${t('chestReady')}</button><div style="height:8px"></div>` : ''}
     <button class="btn" id="ok">${t('continue')}</button>`);
   if (first) sfx('stamp');
   onClick(o, '#ok', () => showCase(ctx.ci));
+  onClick(o, '#chest', () => { o.remove(); openChest(() => showCase(ctx.ci)); });
 }
-function levelLost(ctx, extra) {
-  const o = modal(`<h3>${t('lose')}</h3>${extra ? `<button class="btn" id="m5">${extra.label} · ${extra.cost} <img src="${A('ic_coin')}" style="width:22px;vertical-align:middle" alt=""></button><div style="height:10px"></div>` : ''}
+function levelLost(ctx, extra, why) {
+  const o = modal(`<h3>${why || t('lose')}</h3>${extra ? `<button class="btn" id="m5">${extra.label} · ${extra.cost} <img src="${A('ic_coin')}" style="width:22px;vertical-align:middle" alt=""></button><div style="height:10px"></div>` : ''}
    <div class="col"><button class="btn red" id="rt">${t('retry')}</button><button class="btn black" id="ex">${t('exit')}</button></div>`);
   if (extra) onClick(o, '#m5', () => { if (pay(extra.cost)) { o.remove(); extra.fn(); } });
   onClick(o, '#rt', () => { o.remove(); ctx && ctx.daily ? playDaily() : ctx ? startLevel(ctx.ci, ctx.lv) : freeAgain(); });
@@ -282,37 +322,48 @@ function levelLost(ctx, extra) {
 }
 
 // ---------- tablero de pistas ----------
+const susBtn = (c, st, i) => `<button class="sus ${st.crossed.includes(i) ? 'x' : ''}" data-i="${i}"><img src="${A('sus_' + c.id + '_' + i)}" alt=""><span class="xx">✕</span><span class="nm">${esc(c.people[i].n)}<i>${esc(L(c.people[i].r))}</i></span></button>`;
 function showBoard(ci) {
   const c = CASES[ci], st = cs(c.id), clues = L(c.clues);
-  const sus = c.people.slice(0, 5).map((p, i) => `<button class="sus ${st.crossed.includes(i) ? 'x' : ''}" data-i="${i}"><img src="${A('sus_' + c.id + '_' + i)}" alt=""><span class="xx">✕</span><span class="nm">${esc(p.n)}<i>${esc(L(p.r))}</i></span></button>`).join('');
+  const sus = [0, 1, 2, 3, 4].map(i => susBtn(c, st, i)).join('');
+  const says = [0, 1, 2, 3, 4].map(i => `<div class="say ${st.crossed.includes(i) ? 'x' : ''}"><img src="${A('sus_' + c.id + '_' + i)}" alt=""><div><b>${esc(c.people[i].n)}</b><i>${esc(L(c.people[i].say))}</i></div></div>`).join('');
   const v = c.people[5];
   const notes = clues.map((txt, i) => st.stars[i] ? `<div class="cn"><img class="pin" src="${A(['pin_r', 'pin_g', 'pin_b'][i % 3])}" alt=""><b>${i + 1}</b>${esc(txt)}</div>` : `<div class="cn lk"><b>${i + 1}</b>· · ·</div>`).join('');
   const r = go(`${bar(t('board'))}<div class="scroll">
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px" class="panel vic"><img src="${A('sus_' + c.id + '_5')}" style="width:74px" alt=""><div><b style="color:var(--gold)">${t('victim')}</b><br>${esc(v.n)}<div class="muted">${esc(L(v.r))}</div></div></div>
     <div class="panel" style="background:#140d09b0"><div class="sushead"><b style="font:400 20px Limelight;color:var(--gold)">${t('suspects')}</b><div class="muted" style="margin-bottom:8px">${t('tapCross')}</div></div><div class="sgrid">${sus}</div></div>
+    <div class="panel says"><div class="sushead"><b style="font:400 20px Limelight;color:var(--gold)">${t('statements')}</b><div class="muted">${t('statementsD')}</div></div>${says}</div>
     <div class="clues">${notes}</div></div>`, 'cork');
   onClick(r, '#bk', () => showCase(ci));
-  onClick(r, '.sus', b => { const i = +b.dataset.i, k = st.crossed.indexOf(i); k < 0 ? st.crossed.push(i) : st.crossed.splice(k, 1); b.classList.toggle('x'); save(); });
+  onClick(r, '.sus', b => { const i = +b.dataset.i, k = st.crossed.indexOf(i); k < 0 ? st.crossed.push(i) : st.crossed.splice(k, 1); b.classList.toggle('x'); r.querySelectorAll('.say')[i].classList.toggle('x'); save(); });
 }
 function showAccuse(ci) {
   const c = CASES[ci], st = cs(c.id);
-  const sus = c.people.slice(0, 5).map((p, i) => `<button class="sus ${st.crossed.includes(i) ? 'x' : ''}" data-i="${i}"><img src="${A('sus_' + c.id + '_' + i)}" alt=""><span class="xx">✕</span><span class="nm">${esc(p.n)}<i>${esc(L(p.r))}</i></span></button>`).join('');
+  const sus = [0, 1, 2, 3, 4].map(i => susBtn(c, st, i)).join('');
   const r = go(`<div class="shade"></div>${bar(t('accuse'))}<div class="scroll"><div class="panel"><h3 style="margin:0 0 10px;font:400 26px Limelight;color:var(--gold);text-align:center">${t('whoKiller')}</h3><div class="sgrid">${sus}</div>
     <div style="height:14px"></div><button class="btn black" id="bd">${t('board')}</button></div></div>`, '', c.bg);
   onClick(r, '#bk', () => showCase(ci)); onClick(r, '#bd', () => showBoard(ci));
   onClick(r, '.sus', b => {
     const i = +b.dataset.i, p = c.people[i];
-    const o = modal(`<img src="${A('sus_' + c.id + '_' + i)}" style="width:46%" alt=""><h3>${t('confirm')} ${esc(p.n)}?</h3><div class="col"><button class="btn red" id="y">${t('accuse')}</button><button class="btn black" id="n">${t('cancel')}</button></div>`, { dismiss: true });
+    const ws = c.weapons.map((w, k) => `<button class="wpn" data-w="${k}"><img src="${A(W[w].img)}" alt=""><span>${esc(L(W[w].n))}</span></button>`).join('');
+    const o = modal(`<img src="${A('sus_' + c.id + '_' + i)}" style="width:38%" alt=""><h3>${t('confirm')} ${esc(p.n)}</h3><p class="muted">${t('chooseWeapon')}</p><div class="wgrid">${ws}</div><button class="btn black" id="n">${t('cancel')}</button>`, { dismiss: true });
     onClick(o, '#n', () => o.remove());
-    onClick(o, '#y', () => { o.remove(); if (i === c.culprit) { st.solved = true; setCoins(200); save(); showFinal(ci, i); } else { setCoins(-30); sfx('bad'); const w = modal(`${stamp('st_inocente')}<p>${esc(t('wrongTxt').replace('{n}', p.n))}</p><button class="btn" id="ok">${t('board')}</button>`); sfx('stamp'); onClick(w, '#ok', () => showBoard(ci)); } });
+    onClick(o, '.wpn', wb => {
+      o.remove(); const wk = +wb.dataset.w;
+      if (i === c.culprit) { const perfect = wk === c.weapon; st.solved = true; st.perfect = st.perfect || perfect; setCoins(200 + (perfect ? 100 : 0)); save(); showFinal(ci, i, false, perfect); }
+      else { setCoins(-30); sfx('bad'); vib(80); const w = modal(`${stamp('st_inocente')}<p>${esc(t('wrongTxt').replace('{n}', p.n))}</p><button class="btn" id="ok">${t('board')}</button>`); sfx('stamp'); onClick(w, '#ok', () => showBoard(ci)); }
+    });
   });
 }
-function showFinal(ci, i, again) {
-  const c = CASES[ci];
+function showFinal(ci, i, again, perfect) {
+  const c = CASES[ci], st = cs(c.id);
   const r = go(`<div class="shade"></div>${bar(t('solved'))}<div class="scroll">
     <div class="final"><img class="det" src="${A('det_point')}" alt=""><img class="who" src="${A('sus_' + c.id + '_' + i)}" alt="">${stamp('st_culpable')}</div>
-    <div class="panel"><h3 style="margin:0 0 6px;font:400 24px Limelight;color:var(--gold)">${esc(c.people[i].n)}</h3><p style="margin:0">${esc(L(c.ending))}</p>
-    ${again ? '' : `<p class="muted">${t('reward')}: <b style="color:var(--gold)">+200</b> ${t('coins')}</p>`}
+    <div class="panel"><h3 style="margin:0 0 6px;font:400 24px Limelight;color:var(--gold)">${esc(c.people[i].n)}</h3>
+    ${again ? '' : `<div class="wres ${perfect ? 'ok' : ''}"><img src="${A(W[c.weapons[c.weapon]].img)}" alt=""><span>${perfect ? t('perfect') : t('wrongWeapon').replace('{w}', L(W[c.weapons[c.weapon]].n))}</span></div>`}
+    <p style="margin:0">${esc(L(c.ending))}</p>
+    ${again ? '' : `<p class="muted">${t('reward')}: <b style="color:var(--gold)">+${200 + (perfect ? 100 : 0)}</b> ${t('coins')}</p>
+      <div class="newback"><img src="${A('back_' + c.backReward)}" alt=""><span>${t('newBack')}</span></div><div class="newback"><img src="${A(c.trophy)}" alt=""><span>${t('newTrophy')}</span></div>`}
     <button class="btn" id="ok">${t('continue')}</button></div></div>`, '', c.bg);
   if (!again) { sfx('stamp'); setTimeout(() => sfx('win'), 400); }
   onClick(r, '#bk', () => showCase(ci)); onClick(r, '#ok', showCases);
@@ -344,21 +395,53 @@ function showSettings() {
     <div class="opt"><span>${t('music')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vm" value="${S.vm}"><b id="vmv">${S.vm}%</b></div></div>
     <div class="opt"><span>${t('sfx')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vs" value="${S.vs}"><b id="vsv">${S.vs}%</b></div></div>
     <div class="opt" style="display:block"><span>${t('melody')}</span><div class="tracks">${['auto', ...TRACK_IDS].map(k => `<button data-tr="${k}" class="${S.track === k ? 'on' : ''}">${esc(t('tr_' + k))}</button>`).join('')}</div></div>
-    <div class="opt" style="display:block"><span>${t('cardBack')}</span><div class="backs">${Array.from({ length: 16 }, (_, i) => `<button data-b="${i}" class="${S.back === i ? 'on' : ''}" style="background-image:url(${A('back_' + i)})" aria-label="${i + 1}"></button>`).join('')}</div></div>
+    <div class="opt" style="display:block"><span>${t('cardBack')}</span><div class="backs">${Array.from({ length: 18 }, (_, i) => `<button data-b="${i}" class="${S.back === i ? 'on' : ''} ${backOpen(i) ? '' : 'lk'}" style="background-image:url(${A('back_' + i)})" aria-label="${i + 1}">${backOpen(i) ? '' : `<img src="${A('ic_lock')}" alt="">`}</button>`).join('')}</div></div>
+    ${opt(t('vib'), 'vib')}${opt(t('big'), 'big')}
     ${opt(t('unlockAll'), 'unlockAll')}
     <div style="height:14px"></div><button class="btn" id="rt">${t('replayTut')}</button><div style="height:10px"></div><button class="btn black" id="rs">${t('reset')}</button></div></div>`, '', 'bg_office');
   onClick(r, '#bk', showTitle);
   onClick(r, '[data-l]', b => { S.lang = b.dataset.l; save(); showSettings(); });
-  onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); showSettings(); });
+  onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); applyBig(); if (b.dataset.k === 'vib') vib(40); showSettings(); });
   const vm = r.querySelector('#vm'), vs = r.querySelector('#vs');
   vm.addEventListener('input', () => { S.vm = +vm.value; r.querySelector('#vmv').textContent = S.vm + '%'; save(); ac(); applyVol(); if (S.vm > 0 && !musicOn) music(true); if (!S.vm) music(false); });
   vs.addEventListener('input', () => { S.vs = +vs.value; r.querySelector('#vsv').textContent = S.vs + '%'; save(); ac(); applyVol(); });
   vs.addEventListener('change', () => sfx('match'));
   onClick(r, '[data-tr]', b => { S.track = b.dataset.tr; save(); r.querySelectorAll('[data-tr]').forEach(x => x.classList.toggle('on', x === b)); musicOn = false; music(true); });
-  onClick(r, '[data-b]', b => { S.back = +b.dataset.b; save(); showSettings(); });
-  onClick(r, '#rt', () => { ['tp', 'kl', 'mj'].forEach(k => delete S['tut_' + k]); save(); toast('✓'); });
+  onClick(r, '[data-b]', b => {
+    const i = +b.dataset.b; if (backOpen(i)) { S.back = i; save(); showSettings(); return; }
+    let how = i >= 12 && i < 16 ? t('backBuy').replace('{n}', 400) : i >= 8 ? t('backStars').replace('{n}', CHESTS.find(c => c.back === i).s) : t('backCase').replace('{c}', L((CASES.find(c => c.backReward === i) || SOON[0]).title));
+    const o = modal(`<img src="${A('back_' + i)}" style="width:40%;border-radius:10px" alt=""><p>${esc(how)}</p>${i >= 12 && i < 16 ? `<button class="btn" id="buy">${t('buy')} · 400</button><div style="height:8px"></div>` : ''}<button class="btn black" id="n">${t('cancel')}</button>`, { dismiss: true });
+    onClick(o, '#n', () => o.remove()); onClick(o, '#buy', () => { if (pay(400)) { S.backs = S.backs || []; S.backs.push(i); S.back = i; save(); o.remove(); showSettings(); } });
+  });
+  onClick(r, '#rt', () => { ['tp', 'kl', 'mj', 'lock', 'bomb', 'gift', 'goal'].forEach(k => delete S['tut_' + k]); save(); toast('✓'); });
   onClick(r, '#rs', () => { const o = modal(`<h3>${t('reset')}</h3><p>${t('resetQ')}</p><div class="col"><button class="btn red" id="y">${t('reset')}</button><button class="btn black" id="n">${t('cancel')}</button></div>`, { dismiss: true }); onClick(o, '#n', () => o.remove()); onClick(o, '#y', () => { const l = S.lang; S = def(); S.lang = l; save(); showTitle(); }); });
 }
+
+// ---------- despacho ----------
+const FURN = [
+  { id: 'fu_fan', p: 250, x: 17, y: 9, w: 26 }, { id: 'fu_radio', p: 300, x: 27, y: 49.2, w: 9 }, { id: 'fu_coat', p: 150, x: 70.5, y: 61, w: 10 },
+  { id: 'fu_file', p: 300, x: 54, y: 62, w: 12 }, { id: 'fu_palm', p: 150, x: 82, y: 98, w: 17 }, { id: 'fu_globe', p: 250, x: 60, y: 80, w: 14 },
+  { id: 'fu_safe', p: 500, x: 79, y: 76, w: 18 }, { id: 'fu_gramo', p: 350, x: 38, y: 92, w: 18 }, { id: 'fu_chair', p: 600, x: 0, y: 98, w: 32 }];
+const TPOS = { tr_lens: [52, 25.4, 7], tr_badge: [60, 25.4, 6.5], tr_cup: [52.5, 29.8, 6.5], tr_clock: [60.5, 29.8, 6.5], tr_photo: [52, 34.5, 8], tr_train: [59.5, 34.5, 8.5],
+  tr_roulette: [52.5, 38.8, 7], tr_medal: [60.5, 38.8, 7], tr_ticket: [52, 43, 8], tr_zep: [60, 43, 8], tr_key: [85.5, 33.5, 12], tr_mask: [87.5, 37.7, 8.5], tr_anchor: [87.5, 41.5, 8.5], tr_chip: [87.5, 45.1, 8.5] };
+function showOffice() {
+  const items = [];
+  TROPHIES.forEach(x => { const [l, tp, w] = TPOS[x.id]; items.push({ html: `<button class="oi tro ${x.how() ? '' : 'sil'}" data-t="${x.id}" style="left:${l}%;top:${tp}%;width:${w}%"><img src="${A(x.id)}" alt=""></button>`, y: tp }); });
+  FURN.forEach(f => { if ((S.furn || []).includes(f.id)) items.push({ html: `<div class="oi" style="left:${f.x}%;top:${f.y}%;width:${f.w}%"><img src="${A(f.id)}" alt=""></div>`, y: f.y }); });
+  const shop = FURN.map(f => { const own = (S.furn || []).includes(f.id); return `<button class="fs ${own ? 'own' : ''}" data-f="${f.id}"><img src="${A(f.id)}" alt=""><span>${own ? '✓' : `<img src="${A('ic_coin')}" alt="">${f.p}`}</span></button>`; }).join('');
+  const got = TROPHIES.filter(x => x.how()).length;
+  const r = go(`${bar(t('office'))}<div class="ofw"><div class="room" style="background-image:url(${A('bg_office')})">${items.sort((a, b) => a.y - b.y).map(x => x.html).join('')}</div></div>
+    <div class="oshop"><div class="muted" style="text-align:center">${t('trophies')}: <b style="color:var(--gold)">${got}/${TROPHIES.length}</b> · ${t('shopF')}</div><div class="fsl">${shop}</div></div>`, '', 'bg_office');
+  onClick(r, '#bk', showTitle);
+  onClick(r, '.tro', b => { const x = TROPHIES.find(q => q.id === b.dataset.t); const ok = x.how();
+    const how = x.h === 'h_case' ? t('h_case').replace('{c}', L(CASES[x.c].title)) : x.h === 'h_stars' ? t('h_stars').replace('{n}', x.n) : t(x.h);
+    const o = modal(`<img src="${A(x.id)}" style="width:40%;${ok ? '' : 'filter:brightness(0) opacity(.5)'}" alt=""><h3>${esc(t(x.id))}</h3><p>${ok ? t('trophyGot') : esc(how)}</p><button class="btn" id="ok">OK</button>`, { dismiss: true }); onClick(o, '#ok', () => o.remove()); });
+  onClick(r, '.fs', b => { const f = FURN.find(q => q.id === b.dataset.f); if ((S.furn || []).includes(f.id)) return;
+    const o = modal(`<img src="${A(f.id)}" style="width:40%" alt=""><h3>${esc(t(f.id))}</h3><button class="btn" id="y">${t('buy')} · ${f.p}</button><div style="height:8px"></div><button class="btn black" id="n">${t('cancel')}</button>`, { dismiss: true });
+    onClick(o, '#n', () => o.remove()); onClick(o, '#y', () => { if (pay(f.p)) { S.furn.push(f.id); save(); o.remove(); sfx('match'); showOffice(); } }); });
+}
+function applyBig() { document.documentElement.classList.toggle('big', !!S.big); }
+applyBig();
 
 // ---------- estructura común de partida ----------
 function gameShell(title, tools, bg, ctx) {
@@ -371,13 +454,26 @@ function howOnce(key, txt) { if (S['how_' + key]) return; S['how_' + key] = 1; s
 // ---------- TRIPEAKS ----------
 const KIDS = []; (function () { for (let p = 0; p < 3; p++) KIDS[p] = [3 + 2 * p, 4 + 2 * p]; for (let i = 0; i < 6; i++) { const p = i >> 1, k = i & 1; KIDS[3 + i] = [9 + 3 * p + k, 10 + 3 * p + k]; } for (let i = 0; i < 9; i++) KIDS[9 + i] = [18 + i, 19 + i]; for (let i = 18; i < 28; i++) KIDS[i] = []; })();
 const UNIT = i => i < 3 ? [3 * i + 1.5, 0] : i < 9 ? [3 * ((i - 3) >> 1) + ((i - 3) & 1) + 1, 1] : i < 18 ? [i - 9 + .5, 2] : [i - 18, 3];
-function playTriPeaks(seed, ctx) {
+function playTriPeaks(seed, ctx, spec) {
+  spec = spec || { sp: [] };
   const lvlTitle = ctx && ctx.daily ? t('daily') : ctx ? `${t('level')} ${ctx.lv + 1}` : t('tripeaks');
   const { r, board, hud } = gameShell(lvlTitle, [{ id: 'tu', ic: 'ic_undo', l: t('undo'), c: 5 }, { id: 'tw', ic: 'ic_wild', l: t('wild'), c: 30 }, { id: 'tp', ic: 'ic_peek', l: t('peek'), c: 10 }, { id: 'ts', ic: 'ic_shuffle', l: t('shuffle'), c: 20 }], 'bg_table', ctx);
-  const d = deal(seed);
-  let G = { T: d.slice(0, 28), rem: Array(28).fill(false), stock: d.slice(29).reverse(), waste: [d[28]], streak: 0, best: 0, gain: 0, peek: false };
+  const d = deal(seed), SP = spec.sp;
+  const LOCKS = SP.filter(x => x.t === 'lock').map(x => x.i), BOMBS = SP.filter(x => x.t === 'bomb'), GIFTS = SP.filter(x => x.t === 'gift').map(x => x.i);
+  let G = { T: d.slice(0, 28), rem: Array(28).fill(false), stock: d.slice(29).reverse(), waste: [d[28]], streak: 0, best: 0, gain: 0, peek: false, lo: LOCKS.map(() => false), mv: 0, help: false, bonus: 0 };
+  let over = false;
   const hist = [], els = {};
   [...d].forEach(c => els[c] = makeCard(board, c));
+  // marcas de cartas especiales
+  SP.forEach(x => {
+    const el = els[G.T[x.i]], m = document.createElement('div'); m.className = 'spc spc-' + x.t;
+    if (x.t === 'lock') m.innerHTML = `<img src="${A('ic_lock')}" alt=""><img class="ss" src="${A('suit_' + SU[suit(G.T[x.i])])}" alt="">`;
+    if (x.t === 'bomb') m.innerHTML = `<img src="${A('sp_time')}" alt=""><b></b>`;
+    if (x.t === 'gift') m.innerHTML = `<img src="${A('ic_chest')}" alt="">`;
+    el.appendChild(m); el.dataset.sp = x.t;
+  });
+  const unlock = w => { if (w === 52) return; LOCKS.forEach((i, b) => { if (!G.lo[b] && suit(G.T[i]) === suit(w)) { G.lo[b] = true; if (!G.rem[i]) { const e = els[G.T[i]]; e.classList.add('opened'); } } }); };
+  unlock(G.waste[0]);
   const wildEls = [];
   let cw, ch, step, x0, y0, sx, sy, wx;
   function geo() {
@@ -387,51 +483,81 @@ function playTriPeaks(seed, ctx) {
     sy = y0 + ch * 2.56 + ch * .55; sx = W / 2 - cw * 1.7; wx = W / 2 + cw * .55;
     board.style.setProperty('--cw', cw + 'px'); board.style.setProperty('--ch', ch + 'px');
   }
+  const locked = i => { const b = LOCKS.indexOf(i); return b >= 0 && !G.lo[b]; };
   const free = i => !G.rem[i] && KIDS[i].every(k => G.rem[k]);
   const top = () => G.waste[G.waste.length - 1];
   const fits = c => { const w = top(); if (w === 52) return true; const dd = Math.abs(rank(c) - rank(w)); return dd === 1 || dd === 12; };
+  const can = i => free(i) && !locked(i) && fits(G.T[i]);
+  const goal = () => !spec.obj ? '' : spec.obj.startsWith('stock') ? t('obj_stock').replace('{n}', spec.obj.slice(5)) : t('obj_combo').replace('{n}', spec.obj.slice(5));
+  const goalMet = () => !spec.obj ? false : spec.obj.startsWith('stock') ? G.stock.length >= +spec.obj.slice(5) : G.best >= +spec.obj.slice(5);
   function render() {
     geo();
-    G.T.forEach((c, i) => { if (G.rem[i]) return; const [u, row] = UNIT(i); place(els[c], x0 + u * step, y0 + row * ch * .52, 10 + row * 30 + Math.round(u * 2), !free(i)); els[c].classList.remove('hl'); });
+    G.T.forEach((c, i) => { if (G.rem[i]) return; const [u, row] = UNIT(i); place(els[c], x0 + u * step, y0 + row * ch * .52, 10 + row * 30 + Math.round(u * 2), !free(i)); els[c].classList.toggle('lk', locked(i)); });
+    BOMBS.forEach(b => { if (!G.rem[b.i]) { const left = b.n - G.mv; const e = els[G.T[b.i]].querySelector('.spc b'); e.textContent = left; e.parentNode.classList.toggle('hot', left <= 3); } });
     G.stock.forEach((c, k) => place(els[c], sx - Math.min(k, 12) * .6, sy - Math.min(k, 12) * .6, 100 + k, !(G.peek && k === G.stock.length - 1)));
-    let wi = 0; G.waste.forEach((c, k) => { const el = c === 52 ? (wildEls[wi++] || (wildEls[wi - 1] = makeCard(board, 52))) : els[c]; place(el, wx + Math.min(G.waste.length - 1 - k, 3) * -2, sy, 200 + k, false); el.style.display = ''; });
+    let wi = 0; G.waste.forEach((c, k) => { const el = c === 52 ? (wildEls[wi++] || (wildEls[wi - 1] = makeCard(board, 52))) : els[c]; place(el, wx + Math.min(G.waste.length - 1 - k, 3) * -2, sy, 200 + k, false); el.style.display = ''; el.classList.remove('lk'); });
     wildEls.slice(wi).forEach(el => el.style.display = 'none');
-    hud.innerHTML = `${t('stock')}: <b>${G.stock.length}</b> · ${t('combo')}: <b>${G.streak}</b> · +<b>${G.gain}</b>`;
+    hud.innerHTML = `<span>${t('stock')}: <b>${G.stock.length}</b> · ${t('combo')}: <b>${G.streak}</b> · +<b>${G.gain + G.bonus}</b></span>${spec.obj ? `<span class="goal ${goalMet() ? 'ok' : ''}"><img src="${A('ic_star')}" alt="">${esc(goal())}</span>` : ''}`;
   }
   function snap() { hist.push(JSON.stringify(G)); if (hist.length > 60) hist.shift(); }
   function check() {
-    if (G.rem.every(x => x)) { const stars = 1 + (G.stock.length >= 5) + (G.best >= 7); setTimeout(() => levelWon(ctx, stars, 20 + G.gain + G.stock.length * 2), 450); return; }
-    if (!G.stock.length && !G.T.some((c, i) => free(i) && fits(c))) setTimeout(() => levelLost(ctx, { label: t('more5'), cost: 40, fn: addFive }), 400);
+    if (over) return;
+    if (G.rem.every(x => x)) {
+      over = true; const gain = 20 + G.gain + G.bonus + G.stock.length * 2;
+      let stars, crit = null;
+      if (spec.obj) { crit = [[t('crit_win'), true], [t('crit_noHelp'), !G.help], [goal(), goalMet()]]; stars = crit.filter(x => x[1]).length; }
+      else stars = 1 + (G.stock.length >= 5) + (G.best >= 7);
+      cascade(board); if (ctx && ctx.daily) S.tpWins = (S.tpWins || 0) + 1; setTimeout(() => levelWon(ctx, stars, gain, ctx ? crit : 'tp'), 1100); return;
+    }
+    const boom = BOMBS.find(b => !G.rem[b.i] && G.mv >= b.n);
+    if (boom) { over = true; const e = els[G.T[boom.i]]; e.classList.add('boom'); sfx('bad'); vib(120); setTimeout(() => levelLost(ctx, null, t('timeUp')), 700); return; }
+    if (!G.stock.length && !G.T.some((c, i) => can(i))) { over = true; setTimeout(() => levelLost(ctx, { label: t('more5'), cost: 40, fn: () => { over = false; addFive(); } }), 400); }
   }
   function addFive() { const used = new Set([...G.waste, ...G.T.filter((c, i) => !G.rem[i])]); const pool = d.filter(c => !used.has(c)); const r2 = rng(seed + G.waste.length); G.stock = shuffleArr(pool, r2).slice(0, 5); render(); }
   board.addEventListener('click', e => {
+    if (over) return;
     const el = e.target.closest('.card'); if (!el) return; const c = +el.dataset.c;
     const i = G.T.indexOf(c);
     if (i >= 0 && !G.rem[i]) {
       if (!free(i)) return;
-      if (!fits(c)) { el.classList.add('shake'); sfx('bad'); setTimeout(() => el.classList.remove('shake'), 300); return; }
-      snap(); G.rem[i] = true; G.waste.push(c); G.streak++; G.best = Math.max(G.best, G.streak); G.gain += Math.min(G.streak, 5); G.peek = false;
-      sfx('card'); if (G.streak >= 3 && G.streak % 3 === 0) toast(`${t('combo')} ×${G.streak}`);
+      if (locked(i) || !fits(c)) { el.classList.add('shake'); sfx('bad'); if (locked(i)) toast(t('lockedCard'), 20); setTimeout(() => el.classList.remove('shake'), 300); return; }
+      snap(); G.rem[i] = true; G.waste.push(c); G.streak++; G.best = Math.max(G.best, G.streak); G.gain += Math.min(G.streak, 5); G.peek = false; G.mv++; unlock(c);
+      if (GIFTS.includes(i)) { G.bonus += 25; toast('+25', 30); sfx('match'); }
+      sfx('card'); if (G.streak >= 3 && G.streak % 3 === 0) { toast(`${t('combo')} ×${G.streak}`); vib(25); }
       render(); check(); cev('play'); return;
     }
-    if (G.stock.includes(c) || el.closest('.cnt')) draw();
+    if (G.stock.includes(c)) draw();
   });
-  function draw() { if (!G.stock.length) return; snap(); G.waste.push(G.stock.pop()); G.streak = 0; G.peek = false; sfx('card'); render(); check(); cev('draw'); }
-  onClick(r, '#tu', () => { if (!hist.length) return; if (!pay(5)) return; G = JSON.parse(hist.pop()); render(); });
-  onClick(r, '#tw', () => { if (top() === 52) return; if (!pay(30)) return; snap(); G.waste.push(52); G.streak = 0; render(); });
-  onClick(r, '#tp', () => { if (!G.stock.length || G.peek) return; if (!pay(10)) return; G.peek = true; render(); });
-  onClick(r, '#ts', () => { if (G.stock.length < 2) return; if (!pay(20)) return; snap(); shuffleArr(G.stock, rng(Date.now() % 1e9)); render(); });
+  function draw() { if (!G.stock.length) return; snap(); const c = G.stock.pop(); G.waste.push(c); G.streak = 0; G.peek = false; G.mv++; unlock(c); sfx('card'); render(); check(); cev('draw'); }
+  const help = (n, fn) => { if (over || !pay(n)) return; G.help = true; fn(); };
+  onClick(r, '#tu', () => { if (!hist.length || over) return; if (!pay(5)) return; const h = G.help; G = JSON.parse(hist.pop()); G.help = true; render(); });
+  onClick(r, '#tw', () => { if (top() === 52) return; help(30, () => { snap(); G.waste.push(52); G.streak = 0; render(); }); });
+  onClick(r, '#tp', () => { if (!G.stock.length || G.peek) return; help(10, () => { G.peek = true; render(); }); });
+  onClick(r, '#ts', () => { if (G.stock.length < 2) return; help(20, () => { snap(); shuffleArr(G.stock, rng(Date.now() % 1e9)); render(); }); });
   const ro = new ResizeObserver(render); ro.observe(board); cleanup = () => ro.disconnect();
-  window.__G = () => ({ G, free, fits });
+  window.__G = () => ({ G, free, fits, can, LOCKS, BOMBS });
   render();
   const elOf = c => [...board.querySelectorAll('.card')].find(e => +e.dataset.c === c);
-  const playable = () => { for (let i = 27; i >= 0; i--) if (free(i) && fits(G.T[i])) return G.T[i]; return null; };
-  tutOnce('tp', [
+  const playable = () => { for (let i = 27; i >= 0; i--) if (can(i)) return G.T[i]; return null; };
+  if (!S.tut_tp) tutOnce('tp', [
     { el: () => elOf(top()), text: t('tp1') },
     { el: () => elOf(playable()), text: t('tp2'), wait: 'play', skip: () => playable() === null },
     { el: () => elOf(G.stock[G.stock.length - 1]), text: t('tp3'), wait: 'draw', skip: () => !G.stock.length },
-    { el: () => r.querySelector('.tools'), text: t('tp4') }]);
+    { el: () => r.querySelector('.tools'), text: t('tp4') },
+    ...(spec.obj ? [{ el: () => hud.querySelector('.goal'), text: t('tpGoal') }] : [])]);
+  else {
+    const steps = [];
+    if (spec.obj && !S.tut_goal) { S.tut_goal = 1; steps.push({ el: () => hud.querySelector('.goal'), text: t('tpGoal') }); }
+    ['lock', 'bomb', 'gift'].forEach(k => { const x = SP.find(s => s.t === k); if (x && !S['tut_' + k]) { S['tut_' + k] = 1; steps.push({ el: () => els[G.T[x.i]], text: t('sp_' + k) }); } });
+    if (steps.length) { save(); coach(steps); }
+  }
 }
+function cascade(board) {
+  const cards = [...board.querySelectorAll('.card')]; const H = board.clientHeight;
+  cards.forEach((el, k) => setTimeout(() => { el.style.transition = 'transform 1s cubic-bezier(.4,0,.9,.6), opacity 1s'; el.style.transform = `translate(${(Math.random() - .5) * 300}px, ${H}px) rotate(${(Math.random() - .5) * 540}deg)`; el.style.opacity = '.2'; }, k * 18));
+  const fx = document.createElement('img'); fx.src = A('fx_confetti'); fx.className = 'fxc'; board.appendChild(fx);
+}
+const vib = ms => { if (S.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
 
 // ---------- KLONDIKE ----------
 function playKlondike(seed) {
@@ -463,7 +589,7 @@ function playKlondike(seed) {
   const canFd = c => { const f = G.fd[suit(c)]; return f.length ? rank(f[f.length - 1]) === rank(c) - 1 : rank(c) === 0; };
   const canTab = (c, col) => { if (!col.length) return rank(c) === 12; const tp = col[col.length - 1]; return tp.up && warm(tp.c) !== warm(c) && rank(tp.c) === rank(c) + 1; };
   function flipTops() { G.tab.forEach(col => { if (col.length && !col[col.length - 1].up) col[col.length - 1].up = true; }); }
-  function win() { if (G.fd.every(f => f.length === 13)) setTimeout(() => levelWon(null, 3, 60), 500); }
+  function win() { if (G.fd.every(f => f.length === 13)) { S.klWins = (S.klWins || 0) + 1; save(); cascade(board); setTimeout(() => levelWon(null, 3, 60), 1100); } }
   function tryMove(c) {
     // origen
     let src = null, run = [c];
@@ -531,7 +657,9 @@ function mjAssign(tiles, r) {
     pairs.forEach((pr, i) => pr.forEach(q => q.f = faces[i >> 1]));
     return true;
   }
-  return false;
+  // sin solución posible (fichas apiladas): se reparten en una mesa plana
+  const W2 = Math.ceil(Math.sqrt(alive.length * 1.4)); alive.forEach((q, k) => { q.p = [k % W2 + 1, Math.floor(k / W2) + 1, 0]; });
+  return mjAssign(tiles, r);
 }
 function playMahjong(kind, seed, ctx) {
   const { r, board, hud } = gameShell(ctx && ctx.daily ? t('daily') : ctx ? `${t('level')} ${ctx.lv + 1}` : t('mahjong'), [{ id: 'mu', ic: 'ic_undo', l: t('undo'), c: 5 }, { id: 'mh', ic: 'ic_peek', l: t('hint'), c: 10 }, { id: 'ms', ic: 'ic_shuffle', l: t('shuffle'), c: 20 }], 'bg_mahjong', ctx);
@@ -554,7 +682,7 @@ function playMahjong(kind, seed, ctx) {
   const timer = setInterval(render, 1000);
   const freePairs = () => { const fr = tiles.filter(q => mjFree(tiles, q)); for (let i = 0; i < fr.length; i++) for (let j = i + 1; j < fr.length; j++) if (fr[i].f === fr[j].f) return [fr[i], fr[j]]; return null; };
   function after() {
-    if (tiles.every(q => q.gone)) { clearInterval(timer); const secs = (Date.now() - t0) / 1000; const stars = 1 + (secs < 240) + !helped; setTimeout(() => levelWon(ctx, stars, kind === 'large' ? 50 : 30), 400); return; }
+    if (tiles.every(q => q.gone)) { clearInterval(timer); const secs = (Date.now() - t0) / 1000, lim = MJ_TIME[kind]; const crit = [[t('crit_win'), true], [t('crit_noHelp'), !helped], [t('obj_time').replace('{n}', Math.round(lim / 60 * 10) / 10), secs < lim]]; const stars = crit.filter(x => x[1]).length; if (ctx && ctx.daily) S.mjWins = (S.mjWins || 0) + 1; setTimeout(() => levelWon(ctx, stars, kind === 'large' ? 50 : 30, ctx && !ctx.daily ? crit : ctx ? null : 'mj'), 400); return; }
     if (!freePairs()) { const o = modal(`<p style="font-size:18px">${t('noMoves')}</p><button class="btn" id="ok">${t('shuffle')}</button>`); onClick(o, '#ok', () => { o.remove(); mjAssign(tiles, rng(Date.now() % 1e9)); render(); }); }
   }
   board.addEventListener('click', e => {
@@ -577,6 +705,6 @@ function playMahjong(kind, seed, ctx) {
     { el: () => r.querySelector('.tools'), text: t('mj4') }]);
 }
 
-window.__SN = { showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
+window.__SN = { showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
 showTitle();
 }
