@@ -22,6 +22,11 @@ jobs:
       - run: npx @capacitor/assets generate --android --iconBackgroundColor '#120d0a' --iconBackgroundColorDark '#120d0a' --splashBackgroundColor '#120d0a' --splashBackgroundColorDark '#120d0a'
       - run: sed -i 's/<activity/<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android
+      - name: Firma fija y versión que sube sola (para poder actualizar sin desinstalar)
+        run: |
+          mkdir -p ~/.android && cp keys/debug.keystore ~/.android/debug.keystore
+          sed -i "s/versionCode [0-9]*/versionCode $((100 + GITHUB_RUN_NUMBER))/; s/versionName \"[^\"]*\"/versionName \"2.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
