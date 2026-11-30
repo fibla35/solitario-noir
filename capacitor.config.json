@@ -1,0 +1,6 @@
+{
+  "appId": "com.fibla35.solitarionoir",
+  "appName": "Solitario Noir",
+  "webDir": "www",
+  "android": { "backgroundColor": "#120d0a" }
+}
