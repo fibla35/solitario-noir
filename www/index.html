@@ -218,6 +218,19 @@ html,body{margin:0;height:100%;background:#0b0807;color:var(--ink);font:16px/1.4
 html.big .muted,html.big .cn,html.big .say i,html.big .crit{font-size:17px!important}
 html.big .note{font-size:20px}html.big .panel p,html.big .coach .bub p{font-size:19px}
 html.big .hud{font-size:17px}html.big .tool{font-size:15px}html.big .fr .ix{font-size:calc(var(--cw)*.5)}
+
+.sec{margin-top:12px}.sec h4{margin:0 0 4px;text-align:center;font:400 22px Limelight;color:var(--gold)}
+.q4{grid-template-columns:1fr 1fr 1fr 1fr}.q4 button{font-size:13px;padding:4px}
+.qd{text-align:center;margin-top:6px;font-size:13px}
+/* calidad media: sin filtros de sombra (son lo más caro en móviles) */
+html.q-med *,html.q-low *{filter:none!important;text-shadow:none!important}
+html.q-med .tile,html.q-low .tile{box-shadow:calc(var(--tw)*.06) calc(var(--tw)*.06) 0 #6e4a1d}
+html.q-med .tile.blk,html.q-low .tile.blk{opacity:.62}
+html.q-med .backs button.lk,html.q-low .backs button.lk,html.q-med .tro.sil img,html.q-low .tro.sil img{opacity:.35}
+html.q-med .cit.lock,html.q-low .cit.lock{opacity:.55}
+html.q-low .card .fr,html.q-low .card .bk,html.q-low .panel,html.q-low .card.hl .fr{box-shadow:none}
+html.q-low .shade{background:#0007}
+html.noanim *{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>

@@ -2,7 +2,7 @@
 // ---------- utilidades ----------
 const A = n => 'assets/' + n + '.webp';
 const app = document.getElementById('app');
-const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', daily: { last: '', streak: 0, best: 0 }, vib: true, big: false, chests: [], backs: [], furn: [], klWins: 0, back: 0, draw3: false, unlockAll: false, cases: {} });
+const def = () => ({ lang: (navigator.language||'es').startsWith('ca') ? 'ca' : (navigator.language||'es').startsWith('en') ? 'en' : 'es', coins: 150, vm: 70, vs: 80, track: 'auto', daily: { last: '', streak: 0, best: 0 }, vib: true, big: false, gfx: 'auto', anim: true, chests: [], backs: [], furn: [], klWins: 0, back: 0, draw3: false, unlockAll: false, cases: {} });
 let S; try { S = Object.assign(def(), JSON.parse(localStorage.getItem('snsol') || '{}')); } catch (e) { S = def(); }
 if (S.music === false) { S.vm = 0; } if (S.sfx === false) { S.vs = 0; } delete S.music; delete S.sfx;
 const save = () => { try { localStorage.setItem('snsol', JSON.stringify(S)); } catch (e) {} };
@@ -41,12 +41,13 @@ function ac() {
     const music = AC.createGain(), fx = AC.createGain(), rev = AC.createConvolver(), wet = AC.createGain();
     const len = AC.sampleRate * 2.2, buf = AC.createBuffer(2, len, AC.sampleRate);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
-    rev.buffer = buf; wet.gain.value = .22; music.connect(comp); music.connect(rev); rev.connect(wet); wet.connect(comp); fx.connect(comp);
-    BUS = { music, fx }; applyVol();
+    rev.buffer = buf; wet.gain.value = .22; music.connect(comp); rev.connect(wet); wet.connect(comp); fx.connect(comp);
+    BUS = { music, fx, rev, revOn: false }; applyFx(); applyVol();
   }
   if (AC.state === 'suspended') AC.resume();
   return AC;
 }
+function applyFx() { if (!BUS) return; const on = typeof effQ === 'function' && effQ() !== 'low'; if (on && !BUS.revOn) BUS.music.connect(BUS.rev); if (!on && BUS.revOn) BUS.music.disconnect(BUS.rev); BUS.revOn = on; }
 function applyVol() { if (!BUS) return; BUS.music.gain.value = vol(S.vm) * 1.1; BUS.fx.gain.value = vol(S.vs) * 1.2; }
 function voice(f, t0, d, v, type, cut, dest) {
   const a = AC, o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
@@ -55,7 +56,7 @@ function voice(f, t0, d, v, type, cut, dest) {
   o.connect(lp); lp.connect(g); g.connect(dest); o.start(t0); o.stop(t0 + d + 0.05);
 }
 const midi = m => 440 * Math.pow(2, (m - 69) / 12);
-function piano(m, t, dur, v) { const d = Math.min(2.6, dur + .7); voice(midi(m), t, d, v, 'triangle', 2100, BUS.music); voice(midi(m) * 2, t, d * .6, v * .22, 'sine', 2400, BUS.music); }
+function piano(m, t, dur, v) { const d = Math.min(2.6, dur + .7); voice(midi(m), t, d, v, 'triangle', 2100, BUS.music); if (effQ() === 'low') return; voice(midi(m) * 2, t, d * .6, v * .22, 'sine', 2400, BUS.music); }
 function bass(m, t, dur, v) { voice(midi(m), t, dur + .25, v, 'sine', 500, BUS.music); voice(midi(m), t, dur * .5, v * .35, 'triangle', 700, BUS.music); }
 function sfx(k) {
   if (!S.vs) return; const a = ac(); if (!a) return; const n = a.currentTime, D = BUS.fx;
@@ -112,6 +113,10 @@ function music(on) {
   if (musicOn && curTrack && (S.track === 'auto' || S.track === curTrack)) { sched(); return; }
   musicOn = true; curTrack = pickTrack(); barN = 0; nextBar = a.currentTime + .15; trackStart = a.currentTime; sched();
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearTimeout(schedT); if (AC) AC.suspend(); }
+  else if (AC) { AC.resume(); if (musicOn) { nextBar = AC.currentTime + .15; sched(); } }
+});
 document.addEventListener('pointerdown', () => { ac(); if (S.vm > 0 && !musicOn) music(true); });
 
 // ---------- cartas ----------
@@ -390,18 +395,25 @@ function showFree() {
 }
 function showSettings() {
   const opt = (lbl, key) => `<div class="opt"><span>${lbl}</span><div class="seg"><button data-k="${key}" data-v="1" class="${S[key] ? 'on' : ''}">${t('on')}</button><button data-k="${key}" data-v="0" class="${S[key] ? '' : 'on'}">${t('off')}</button></div></div>`;
+  const q = (k, lbl) => `<button data-q="${k}" class="${S.gfx === k ? 'on' : ''}">${lbl}</button>`;
   const r = go(`<div class="shade"></div>${bar(t('settings'))}<div class="scroll"><div class="panel">
     <div class="opt"><span>${t('lang')}</span><div class="seg">${[['es', 'Español'], ['ca', 'Català'], ['en', 'English']].map(([l, n]) => `<button data-l="${l}" class="${S.lang === l ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+  </div><div class="panel sec"><h4>${t('secSound')}</h4>
     <div class="opt"><span>${t('music')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vm" value="${S.vm}"><b id="vmv">${S.vm}%</b></div></div>
     <div class="opt"><span>${t('sfx')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vs" value="${S.vs}"><b id="vsv">${S.vs}%</b></div></div>
     <div class="opt" style="display:block"><span>${t('melody')}</span><div class="tracks">${['auto', ...TRACK_IDS].map(k => `<button data-tr="${k}" class="${S.track === k ? 'on' : ''}">${esc(t('tr_' + k))}</button>`).join('')}</div></div>
+    ${opt(t('vib'), 'vib')}
+  </div><div class="panel sec"><h4>${t('secGfx')}</h4>
+    <div class="opt" style="display:block"><span>${t('quality')}</span><div class="tracks q4">${q('auto', t('q_auto'))}${q('high', t('q_high'))}${q('med', t('q_med'))}${q('low', t('q_low'))}</div><div class="muted qd">${t('qd_' + effQ())}</div></div>
+    ${opt(t('anim'), 'anim')}${opt(t('big'), 'big')}
     <div class="opt" style="display:block"><span>${t('cardBack')}</span><div class="backs">${Array.from({ length: 18 }, (_, i) => `<button data-b="${i}" class="${S.back === i ? 'on' : ''} ${backOpen(i) ? '' : 'lk'}" style="background-image:url(${A('back_' + i)})" aria-label="${i + 1}">${backOpen(i) ? '' : `<img src="${A('ic_lock')}" alt="">`}</button>`).join('')}</div></div>
-    ${opt(t('vib'), 'vib')}${opt(t('big'), 'big')}
+  </div><div class="panel sec"><h4>${t('secOther')}</h4>
     ${opt(t('unlockAll'), 'unlockAll')}
     <div style="height:14px"></div><button class="btn" id="rt">${t('replayTut')}</button><div style="height:10px"></div><button class="btn black" id="rs">${t('reset')}</button></div></div>`, '', 'bg_office');
   onClick(r, '#bk', showTitle);
   onClick(r, '[data-l]', b => { S.lang = b.dataset.l; save(); showSettings(); });
-  onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); applyBig(); if (b.dataset.k === 'vib') vib(40); showSettings(); });
+  onClick(r, '[data-q]', b => { S.gfx = b.dataset.q; save(); applyGfx(); showSettings(); });
+  onClick(r, '[data-k]', b => { S[b.dataset.k] = b.dataset.v === '1'; save(); applyBig(); applyGfx(); if (b.dataset.k === 'vib') vib(40); showSettings(); });
   const vm = r.querySelector('#vm'), vs = r.querySelector('#vs');
   vm.addEventListener('input', () => { S.vm = +vm.value; r.querySelector('#vmv').textContent = S.vm + '%'; save(); ac(); applyVol(); if (S.vm > 0 && !musicOn) music(true); if (!S.vm) music(false); });
   vs.addEventListener('input', () => { S.vs = +vs.value; r.querySelector('#vsv').textContent = S.vs + '%'; save(); ac(); applyVol(); });
@@ -441,7 +453,9 @@ function showOffice() {
     onClick(o, '#n', () => o.remove()); onClick(o, '#y', () => { if (pay(f.p)) { S.furn.push(f.id); save(); o.remove(); sfx('match'); showOffice(); } }); });
 }
 function applyBig() { document.documentElement.classList.toggle('big', !!S.big); }
-applyBig();
+function effQ() { if (S.gfx !== 'auto') return S.gfx; const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4; return c <= 4 || m <= 2 ? 'med' : 'high'; }
+function applyGfx() { const h = document.documentElement, q = effQ(); ['high', 'med', 'low'].forEach(k => h.classList.toggle('q-' + k, k === q)); h.classList.toggle('noanim', !S.anim || q === 'low'); applyFx(); }
+applyBig(); applyGfx();
 
 // ---------- estructura común de partida ----------
 function gameShell(title, tools, bg, ctx) {
@@ -553,6 +567,7 @@ function playTriPeaks(seed, ctx, spec) {
   }
 }
 function cascade(board) {
+  if (document.documentElement.classList.contains('noanim')) return;
   const cards = [...board.querySelectorAll('.card')]; const H = board.clientHeight;
   cards.forEach((el, k) => setTimeout(() => { el.style.transition = 'transform 1s cubic-bezier(.4,0,.9,.6), opacity 1s'; el.style.transform = `translate(${(Math.random() - .5) * 300}px, ${H}px) rotate(${(Math.random() - .5) * 540}deg)`; el.style.opacity = '.2'; }, k * 18));
   const fx = document.createElement('img'); fx.src = A('fx_confetti'); fx.className = 'fxc'; board.appendChild(fx);
@@ -673,13 +688,14 @@ function playMahjong(kind, seed, ctx) {
     board.style.setProperty('--tw', tw + 'px'); board.style.setProperty('--th', th + 'px');
     const x0 = (W - LY.cols * tw) / 2 + dz, y0 = Math.max(10, (H - LY.rows * th) / 2) + dz;
     tiles.forEach(q => {
-      const [x, y, z] = q.p, e = q.el; e.querySelector('img').src = A('mj_' + q.f);
+      const [x, y, z] = q.p, e = q.el, im = e.firstChild, src = A('mj_' + q.f); if (im.dataset.s !== src) { im.src = src; im.dataset.s = src; }
       e.style.left = (x0 + x * tw - z * dz) + 'px'; e.style.top = (y0 + y * th - z * dz) + 'px'; e.style.zIndex = z * 1000 + y * 20 + x;
       e.classList.toggle('gone', q.gone); e.classList.toggle('blk', !q.gone && !mjFree(tiles, q)); e.classList.toggle('sel', q === sel);
     });
     hud.innerHTML = `${tiles.filter(q => !q.gone).length} · ${t('time')}: <b>${Math.floor((Date.now() - t0) / 60000)}:${String(Math.floor((Date.now() - t0) / 1000) % 60).padStart(2, '0')}</b>`;
   }
-  const timer = setInterval(render, 1000);
+  const hudT = () => { if (document.hidden) return; const sec = Math.floor((Date.now() - t0) / 1000); hud.innerHTML = `${tiles.filter(q => !q.gone).length} · ${t('time')}: <b>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b>`; };
+  const timer = setInterval(hudT, 1000);
   const freePairs = () => { const fr = tiles.filter(q => mjFree(tiles, q)); for (let i = 0; i < fr.length; i++) for (let j = i + 1; j < fr.length; j++) if (fr[i].f === fr[j].f) return [fr[i], fr[j]]; return null; };
   function after() {
     if (tiles.every(q => q.gone)) { clearInterval(timer); const secs = (Date.now() - t0) / 1000, lim = MJ_TIME[kind]; const crit = [[t('crit_win'), true], [t('crit_noHelp'), !helped], [t('obj_time').replace('{n}', Math.round(lim / 60 * 10) / 10), secs < lim]]; const stars = crit.filter(x => x[1]).length; if (ctx && ctx.daily) S.mjWins = (S.mjWins || 0) + 1; setTimeout(() => levelWon(ctx, stars, kind === 'large' ? 50 : 30, ctx && !ctx.daily ? crit : ctx ? null : 'mj'), 400); return; }
@@ -705,6 +721,8 @@ function playMahjong(kind, seed, ctx) {
     { el: () => r.querySelector('.tools'), text: t('mj4') }]);
 }
 
+// precarga de las cartas para que no parpadeen al aparecer
+setTimeout(() => { ['card_blank', ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'back_' + S.back].forEach(n => { const i = new Image(); i.decoding = 'async'; i.src = A(n); }); }, 300);
 window.__SN = { showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
 showTitle();
 }
