@@ -233,6 +233,9 @@ html.noanim *{animation:none!important;transition:none!important}
 #loading{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2a1c12,#0b0807 70%);transition:opacity .5s}
 #loading.out{opacity:0;pointer-events:none}
 #loading .lg{width:min(88vw,400px);text-align:center}
+.brand{position:absolute;left:0;right:0;bottom:max(7vh,calc(env(safe-area-inset-bottom) + 28px));display:flex;align-items:center;justify-content:center;gap:14px;animation:lfade 1s ease-out}
+.brand b{font:400 30px/1 Limelight,Georgia,serif;color:#fff;letter-spacing:.32em;padding-left:.32em;text-shadow:0 0 14px #ffffff55,0 2px 6px #000}
+.brand .bl{width:44px;height:1px;background:linear-gradient(90deg,transparent,#fff9)}.brand .bl:last-child{transform:scaleX(-1)}
 .llogo{width:100%;display:block;filter:drop-shadow(0 6px 14px #000);animation:lfade .6s ease-out}@keyframes lfade{from{opacity:0;transform:scale(.94)}}
 .ltitle{font:400 52px/1 Limelight,Georgia,serif;color:#e2b552;text-shadow:0 3px 10px #000}.ltitle span{color:#ff4b4b;text-shadow:0 0 18px #ff2a2a}
 .lbar{height:12px;margin:28px 10px 14px;border-radius:8px;background:#0009;box-shadow:inset 0 0 0 1px #a67a26aa;overflow:hidden}
@@ -259,7 +262,7 @@ html.big .wpn{font-size:17px}html.big .fs{font-size:15px}html.big .sec h4{font-s
 </head>
 <body>
 <div id="app"></div>
-<div id="loading"><div class="lg"><img class="llogo" alt="" src="assets/logo_es.webp"><div class="lbar"><i></i></div><div class="lsuits">♠ ♥ ♦ ♣</div></div></div>
+<div id="loading"><div class="lg"><img class="llogo" alt="" src="assets/logo_es.webp"><div class="lbar"><i></i></div><div class="lsuits">♠ ♥ ♦ ♣</div></div><div class="brand"><span class="bl"></span><b>nekgen</b><span class="bl"></span></div></div>
 <script>try{var L=(JSON.parse(localStorage.getItem('snsol')||'{}').lang)||((navigator.language||'es').slice(0,2));document.querySelector('.llogo').src='assets/logo_'+(L==='ca'?'ca':L==='en'?'en':'es')+'.webp'}catch(e){}</script>
 <script src="seeds.js"></script>
 <script src="levels.js"></script>
