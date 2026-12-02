@@ -231,11 +231,21 @@ html.q-med .cit.lock,html.q-low .cit.lock{opacity:.55}
 html.q-low .card .fr,html.q-low .card .bk,html.q-low .panel,html.q-low .card.hl .fr{box-shadow:none}
 html.q-low .shade{background:#0007}
 html.noanim *{animation:none!important;transition:none!important}
+
+#loading{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2a1c12,#0b0807 70%);transition:opacity .5s}
+#loading.out{opacity:0;pointer-events:none}
+#loading .lg{width:min(80vw,360px);text-align:center}
+.ltitle{font:400 52px/1 Limelight,Georgia,serif;color:#e2b552;text-shadow:0 3px 10px #000}.ltitle span{color:#ff4b4b;text-shadow:0 0 18px #ff2a2a}
+.lbar{height:12px;margin:28px 10px 14px;border-radius:8px;background:#0009;box-shadow:inset 0 0 0 1px #a67a26aa;overflow:hidden}
+.lbar i{display:block;width:4%;height:100%;background:linear-gradient(90deg,#a67a26,#ffd56a);transition:width .25s}
+.lsuits{color:#a67a26;font-size:22px;letter-spacing:10px;animation:lsp 1.4s infinite}@keyframes lsp{50%{opacity:.35}}
+.btn.dark{background-image:url(assets/btn_black.webp);color:#cdb894;text-shadow:0 1px 2px #000;min-height:54px;font-size:19px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="loading"><div class="lg"><div class="ltitle">Solitario<br><span>Noir</span></div><div class="lbar"><i></i></div><div class="lsuits">♠ ♥ ♦ ♣</div></div></div>
 <script src="seeds.js"></script>
 <script src="levels.js"></script>
 <script src="data.js"></script>

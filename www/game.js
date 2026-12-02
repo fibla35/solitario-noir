@@ -199,6 +199,26 @@ function playDaily() {
 }
 const exitTo = ctx => ctx && ctx.daily ? showDaily() : ctx ? showCase(ctx.ci) : showFree();
 
+// ---------- app nativa: salir y botón atrás ----------
+const CapApp = () => window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+function exitGame() {
+  save(); music(false); if (AC) try { AC.close(); } catch (e) {}
+  const A2 = CapApp(); if (A2 && A2.exitApp) A2.exitApp();
+}
+function askExit() {
+  if (app.querySelector('.ov.exitq')) return;
+  const o = modal(`<h3>${t('exitQ')}</h3><div class="col"><button class="btn red" id="y">${t('exit')}</button><button class="btn black" id="n">${t('cancel')}</button></div>`, { dismiss: true });
+  o.classList.add('exitq'); onClick(o, '#n', () => o.remove()); onClick(o, '#y', exitGame);
+}
+function goBack() {
+  if (COACH) { COACH.stop(); return; }
+  const ovs = app.querySelectorAll('.ov'); if (ovs.length) { const top = ovs[ovs.length - 1]; const c = top.querySelector('#n,#ok,#ex'); if (c) c.click(); else top.remove(); return; }
+  const bk = app.querySelector('#bk'); if (bk) { bk.click(); return; }
+  askExit();
+}
+try { const A2 = CapApp(); if (A2 && A2.addListener) { A2.addListener('backButton', goBack); A2.addListener('pause', () => save()); } } catch (e) {}
+
 // ---------- pantalla de título ----------
 function showTitle() {
   music(true);
@@ -207,9 +227,9 @@ function showTitle() {
    <p class="muted" style="position:relative;text-align:center;margin:6px 20px;text-shadow:0 1px 3px #000">${t('tagline')}</p>
    <div style="flex:1"></div>
    <div class="col" style="position:relative;padding:0 34px max(28px,env(safe-area-inset-bottom))">
-    <button class="btn" id="b1">${t('play')}</button><button class="btn red" id="b4">${t('daily')}${dailyDone() ? '' : `<span class="dot">${t('newB')}</span>`}</button><button class="btn black" id="b2">${t('free')}</button>
+    <button class="btn" id="b1">${t('play')}</button><button class="btn red" id="b4">${t('daily')}${dailyDone() ? '' : `<span class="dot">${t('newB')}</span>`}</button><button class="btn black" id="b2">${t('free')}</button>${isNative() ? `<button class="btn dark" id="b6">${t('exit')}</button>` : ''}
    </div>`, '', 'bg_title');
-  onClick(r, '#b1', showCases); onClick(r, '#b2', showFree); onClick(r, '#b3', showSettings); onClick(r, '#b4', showDaily); onClick(r, '#b5', showOffice);
+  onClick(r, '#b1', showCases); onClick(r, '#b2', showFree); onClick(r, '#b3', showSettings); onClick(r, '#b4', showDaily); onClick(r, '#b5', showOffice); onClick(r, '#b6', askExit);
 }
 
 // ---------- lista de casos ----------
@@ -527,7 +547,20 @@ function playTriPeaks(seed, ctx, spec) {
     if (boom) { over = true; const e = els[G.T[boom.i]]; e.classList.add('boom'); sfx('bad'); vib(120); setTimeout(() => levelLost(ctx, null, t('timeUp')), 700); return; }
     if (!G.stock.length && !G.T.some((c, i) => can(i))) { over = true; setTimeout(() => levelLost(ctx, { label: t('more5'), cost: 40, fn: () => { over = false; addFive(); } }), 400); }
   }
-  function addFive() { const used = new Set([...G.waste, ...G.T.filter((c, i) => !G.rem[i])]); const pool = d.filter(c => !used.has(c)); const r2 = rng(seed + G.waste.length); G.stock = shuffleArr(pool, r2).slice(0, 5); render(); }
+  function addFive() {
+    // se recuperan 5 cartas del descarte (menos la de arriba); la primera que se roba siempre encaja con alguna carta libre
+    const topC = top(), pool = G.waste.filter((c, k) => c !== 52 && k < G.waste.length - 1);
+    const freeR = G.T.map((c, i) => free(i) && !locked(i) ? rank(c) : -1).filter(x => x >= 0);
+    const helps = c => freeR.some(r => { const dd = Math.abs(r - rank(c)); return dd === 1 || dd === 12; });
+    const r2 = rng(seed * 7 + G.waste.length); shuffleArr(pool, r2);
+    const good = pool.filter(helps), pick = [];
+    if (good.length) pick.push(good[0]);
+    for (const c of pool) { if (pick.length >= 5) break; if (!pick.includes(c)) pick.push(c); }
+    G.waste = G.waste.filter(c => !pick.includes(c));
+    if (G.waste[G.waste.length - 1] !== topC) G.waste.push(topC);
+    G.stock = pick.slice(1).reverse().concat(pick[0] !== undefined ? [pick[0]] : []);
+    G.help = true; render(); toast('+' + pick.length, 30);
+  }
   board.addEventListener('click', e => {
     if (over) return;
     const el = e.target.closest('.card'); if (!el) return; const c = +el.dataset.c;
@@ -723,6 +756,18 @@ function playMahjong(kind, seed, ctx) {
 
 // precarga de las cartas para que no parpadeen al aparecer
 setTimeout(() => { ['card_blank', ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'back_' + S.back].forEach(n => { const i = new Image(); i.decoding = 'async'; i.src = A(n); }); }, 300);
-window.__SN = { showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
-showTitle();
+window.__SN = { goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
+function boot() {
+  const pre = ['bg_title', LOGO[S.lang], 'btn_gold', 'btn_red', 'btn_black', 'ic_coin', 'ic_settings', 'ic_office', 'card_blank', 'back_' + S.back,
+    ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'bg_table', 'bg_map', 'ic_undo', 'ic_wild', 'ic_peek', 'ic_shuffle'];
+  const ld = document.getElementById('loading'), bar = ld && ld.querySelector('i');
+  const lt = ld && ld.querySelector('.ltitle'); if (lt) lt.innerHTML = S.lang === 'en' ? 'Noir<br><span>Solitaire</span>' : (S.lang === 'ca' ? 'Solitari' : 'Solitario') + '<br><span>Noir</span>';
+  let n = 0; const total = pre.length + 1, t0 = Date.now();
+  const step = () => { n++; if (bar) bar.style.width = Math.round(n / total * 100) + '%'; if (n === total) finish(); };
+  function finish() { setTimeout(() => { showTitle(); if (ld) { ld.classList.add('out'); setTimeout(() => ld.remove(), 500); } }, Math.max(0, 900 - (Date.now() - t0))); }
+  pre.forEach(k => { const i = new Image(); i.onload = i.onerror = step; i.src = A(k); });
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(step, step);
+  setTimeout(() => { if (n < total) { n = total - 1; step(); } }, 6000);
+}
+boot();
 }
