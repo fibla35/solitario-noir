@@ -249,7 +249,7 @@ function showTitle() {
   music(true);
   const r = go(`<div class="shade"></div><div class="bar"><button class="ib" id="b3" aria-label="${t('settings')}"><img src="${A('ic_settings')}" style="width:30px" alt=""></button><button class="ib" id="b5" aria-label="${t('office')}"><img src="${A('ic_office')}" style="width:30px" alt=""></button><div style="flex:1"></div>${coinsHtml()}</div>
    <img class="logo" src="${A(LOGO[S.lang])}" alt="Solitario Noir">
-   <p class="muted" style="position:relative;text-align:center;margin:6px 20px;text-shadow:0 1px 3px #000">${t('tagline')}</p>
+   <p class="tagline">${t('tagline')}</p>
    <div style="flex:1"></div>
    <div class="col" style="position:relative;padding:0 34px max(28px,env(safe-area-inset-bottom))">
     <button class="btn" id="b1">${t('play')}</button><button class="btn red" id="b4">${t('daily')}${dailyDone() ? '' : `<span class="dot">${t('newB')}</span>`}</button><button class="btn black" id="b2">${t('free')}</button>${isNative() ? `<button class="btn dark" id="b6">${t('exit')}</button>` : ''}
@@ -691,6 +691,7 @@ function playKlondike(seed) {
     step();
   });
   const ro = new ResizeObserver(render); ro.observe(board); cleanup = () => ro.disconnect();
+  window.__G = () => ({ G, set: g => { G = g; render(); } });
   render();
   const elOf = c => [...board.querySelectorAll('.card')].find(e => +e.dataset.c === c);
   function findMove() {
@@ -786,7 +787,6 @@ function boot() {
   const pre = ['bg_title', LOGO[S.lang], 'btn_gold', 'btn_red', 'btn_black', 'ic_coin', 'ic_settings', 'ic_office', 'card_blank', 'back_' + S.back,
     ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'bg_table', 'bg_map', 'ic_undo', 'ic_wild', 'ic_peek', 'ic_shuffle'];
   const ld = document.getElementById('loading'), bar = ld && ld.querySelector('i');
-  const lt = ld && ld.querySelector('.ltitle'); if (lt) lt.innerHTML = S.lang === 'en' ? 'Noir<br><span>Solitaire</span>' : (S.lang === 'ca' ? 'Solitari' : 'Solitario') + '<br><span>Noir</span>';
   let n = 0; const total = pre.length + 1, t0 = Date.now();
   const step = () => { n++; if (bar) bar.style.width = Math.round(n / total * 100) + '%'; if (n === total) finish(); };
   function finish() { setTimeout(() => { showTitle(); if (ld) { ld.classList.add('out'); setTimeout(() => ld.remove(), 500); } }, Math.max(0, 900 - (Date.now() - t0))); }
