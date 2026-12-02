@@ -48,7 +48,7 @@ function ac() {
   return AC;
 }
 function applyFx() { if (!BUS) return; const on = typeof effQ === 'function' && effQ() !== 'low'; if (on && !BUS.revOn) BUS.music.connect(BUS.rev); if (!on && BUS.revOn) BUS.music.disconnect(BUS.rev); BUS.revOn = on; }
-function applyVol() { if (!BUS) return; BUS.music.gain.value = vol(S.vm) * 1.1; BUS.fx.gain.value = vol(S.vs) * 1.2; }
+function applyVol() { applyMp3Vol(); if (!BUS) return; BUS.music.gain.value = vol(S.vm) * 1.1; BUS.fx.gain.value = vol(S.vs) * 1.2; }
 function voice(f, t0, d, v, type, cut, dest) {
   const a = AC, o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
   lp.type = 'lowpass'; lp.frequency.value = cut; o.type = type; o.frequency.value = f;
@@ -97,25 +97,50 @@ function playBar(tr, t, n) {
   const bars = mel[sec][n % 4]; const tones = ch.notes.map(x => x + 12).filter(x => x <= 79);
   bars.forEach(([b, i, d, rest]) => { if (!rest) piano(tones[i % tones.length], T(b), d * beat, .16); });
 }
-function pickTrack() { return S.track && S.track !== 'auto' ? S.track : TRACK_IDS[Math.floor(Math.random() * TRACK_IDS.length)]; }
+// músicas grabadas (MP3) además de las sintetizadas
+const MP3 = { mp3a: 'assets/mus_cartas_a.mp3', mp3c: 'assets/mus_pensar_a.mp3', mp3b: 'assets/mus_cartas_b.mp3', mp3d: 'assets/mus_pensar_b.mp3' };
+const MP3_IDS = Object.keys(MP3), ALL_TRACKS = [...MP3_IDS, ...TRACK_IDS];
+let mEl = null, mGain = null, mIdx = -1;
+function mp3El() {
+  if (!mEl) {
+    mEl = new Audio(); mEl.preload = 'auto';
+    try { const src = AC.createMediaElementSource(mEl); mGain = AC.createGain(); src.connect(mGain); mGain.connect(AC.destination); } catch (e) { mGain = null; }
+    mEl.addEventListener('ended', () => { if (musicOn && S.track === 'auto') nextTrack(); });
+  }
+  return mEl;
+}
+function applyMp3Vol() { if (!mEl) return; const v = vol(S.vm); if (mGain) { mGain.gain.value = v * 1.5; mEl.volume = 1; } else mEl.volume = Math.min(1, v); }
+function stopMp3() { if (mEl) mEl.pause(); }
+function pickTrack() { if (S.track && S.track !== 'auto') return S.track; mIdx = (mIdx + 1) % MP3_IDS.length; return MP3_IDS[mIdx]; }
+function nextTrack() {
+  // en «Variadas» suenan las cuatro músicas grabadas, una detrás de otra
+  playTrack(pickTrack());
+}
+function playTrack(id) {
+  clearTimeout(schedT); curTrack = id; trackStart = AC.currentTime;
+  if (MP3[id]) {
+    const el = mp3El(); if (!el.src.endsWith(MP3[id])) el.src = MP3[id];
+    el.loop = S.track !== 'auto'; el.currentTime = 0; applyMp3Vol(); el.play().catch(() => {});
+  } else { stopMp3(); barN = 0; nextBar = AC.currentTime + .15; sched(); }
+}
 function sched() {
-  if (!musicOn || !AC) return;
+  if (!musicOn || !AC || MP3[curTrack]) return;
   while (nextBar < AC.currentTime + 1.2) {
-    if (S.track === 'auto' && AC.currentTime - trackStart > 150) { let nt; do nt = pickTrack(); while (nt === curTrack && TRACK_IDS.length > 1); curTrack = nt; barN = 0; trackStart = AC.currentTime; nextBar += 1.5; }
+    if (S.track === 'auto') { nextTrack(); return; }
     const tr = TRACKS[curTrack]; playBar(tr, nextBar, barN++); nextBar += tr.bar * 60 / tr.bpm;
   }
   schedT = setTimeout(sched, 250);
 }
 function music(on) {
   const want = on && S.vm > 0; clearTimeout(schedT);
-  if (!want) { musicOn = false; return; }
+  if (!want) { musicOn = false; stopMp3(); return; }
   const a = ac(); if (!a) return; applyVol();
-  if (musicOn && curTrack && (S.track === 'auto' || S.track === curTrack)) { sched(); return; }
-  musicOn = true; curTrack = pickTrack(); barN = 0; nextBar = a.currentTime + .15; trackStart = a.currentTime; sched();
+  if (musicOn && curTrack && (S.track === 'auto' || S.track === curTrack)) { if (MP3[curTrack]) { applyMp3Vol(); mEl.play().catch(() => {}); } else sched(); return; }
+  musicOn = true; playTrack(pickTrack());
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { clearTimeout(schedT); if (AC) AC.suspend(); }
-  else if (AC) { AC.resume(); if (musicOn) { nextBar = AC.currentTime + .15; sched(); } }
+  if (document.hidden) { clearTimeout(schedT); stopMp3(); if (AC) AC.suspend(); }
+  else if (AC) { AC.resume(); if (musicOn) { if (MP3[curTrack]) mEl.play().catch(() => {}); else { nextBar = AC.currentTime + .15; sched(); } } }
 });
 document.addEventListener('pointerdown', () => { ac(); if (S.vm > 0 && !musicOn) music(true); });
 
@@ -421,7 +446,7 @@ function showSettings() {
   </div><div class="panel sec"><h4>${t('secSound')}</h4>
     <div class="opt"><span>${t('music')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vm" value="${S.vm}"><b id="vmv">${S.vm}%</b></div></div>
     <div class="opt"><span>${t('sfx')}</span><div class="rng"><input type="range" min="0" max="100" step="5" id="vs" value="${S.vs}"><b id="vsv">${S.vs}%</b></div></div>
-    <div class="opt" style="display:block"><span>${t('melody')}</span><div class="tracks">${['auto', ...TRACK_IDS].map(k => `<button data-tr="${k}" class="${S.track === k ? 'on' : ''}">${esc(t('tr_' + k))}</button>`).join('')}</div></div>
+    <div class="opt" style="display:block"><span>${t('melody')}</span><div class="tracks">${['auto', ...ALL_TRACKS].map(k => `<button data-tr="${k}" class="${S.track === k ? 'on' : ''}">${esc(t('tr_' + k))}</button>`).join('')}</div></div>
     ${opt(t('vib'), 'vib')}
   </div><div class="panel sec"><h4>${t('secGfx')}</h4>
     <div class="opt" style="display:block"><span>${t('quality')}</span><div class="tracks q4">${q('auto', t('q_auto'))}${q('high', t('q_high'))}${q('med', t('q_med'))}${q('low', t('q_low'))}</div><div class="muted qd">${t('qd_' + effQ())}</div></div>
@@ -756,7 +781,7 @@ function playMahjong(kind, seed, ctx) {
 
 // precarga de las cartas para que no parpadeen al aparecer
 setTimeout(() => { ['card_blank', ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'back_' + S.back].forEach(n => { const i = new Image(); i.decoding = 'async'; i.src = A(n); }); }, 300);
-window.__SN = { goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
+window.__SN = { seekEnd: () => { if (mEl) mEl.currentTime = mEl.duration - 1; }, mus: () => ({ cur: curTrack, on: musicOn, el: mEl ? { src: mEl.src.split('/').pop(), paused: mEl.paused, t: Math.round(mEl.currentTime * 10) / 10, loop: mEl.loop, gain: mGain ? mGain.gain.value : null } : null }), goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
 function boot() {
   const pre = ['bg_title', LOGO[S.lang], 'btn_gold', 'btn_red', 'btn_black', 'ic_coin', 'ic_settings', 'ic_office', 'card_blank', 'back_' + S.back,
     ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'bg_table', 'bg_map', 'ic_undo', 'ic_wild', 'ic_peek', 'ic_shuffle'];

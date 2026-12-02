@@ -37,7 +37,7 @@ T.en = {
   mj4:'If you get stuck: undo, hint and shuffle.',
   daily:'Daily challenge', dailyD:'A new game every day. Play on consecutive days and the prize grows. Day 7 brings a chest!',
   day:'Day', streak:'Streak', dayS:'day', daysP:'days', play1:'Play', playAgain:'Play again', comeBack:'Already done today. Come back tomorrow to keep your streak.',
-  dailyWin:'Challenge complete!', streakBonus:'Streak prize', newB:'New', exitQ:'Exit Noir Solitaire?', secSound:'Sound', secGfx:'Graphics', secOther:'Other', quality:'Graphics quality', q_auto:'Automatic', q_high:'High', q_med:'Medium', q_low:'Battery saver', anim:'Animations', qd_high:'High quality: shadows, glows and reverb on the music.', qd_med:'Medium quality: no heavy shadows. Smoother on basic phones.', qd_low:'Battery saver: no animations or effects. Uses less battery.',
+  dailyWin:'Challenge complete!', streakBonus:'Streak prize', newB:'New', tr_mp3a:'Noir Jazz I', tr_mp3b:'Noir Jazz II', tr_mp3c:'Noir for Thinking I', tr_mp3d:'Noir for Thinking II', exitQ:'Exit Noir Solitaire?', secSound:'Sound', secGfx:'Graphics', secOther:'Other', quality:'Graphics quality', q_auto:'Automatic', q_high:'High', q_med:'Medium', q_low:'Battery saver', anim:'Animations', qd_high:'High quality: shadows, glows and reverb on the music.', qd_med:'Medium quality: no heavy shadows. Smoother on basic phones.', qd_low:'Battery saver: no animations or effects. Uses less battery.',
   obj_stock:'Finish with {n} cards in the stock', obj_combo:'Make a {n}-card combo', obj_time:'Finish in under {n} min',
   crit_win:'Game won', crit_noHelp:'No helpers used', timeUp:'The timer card ran out!', lockedCard:'Locked card',
   tpGoal:'This is the level goal. Win, use no helpers and meet it to earn all 3 stars.',
