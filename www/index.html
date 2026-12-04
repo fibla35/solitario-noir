@@ -206,13 +206,14 @@ html,body{margin:0;height:100%;background:#0b0807;color:var(--ink);font:16px/1.4
 .wpn img{width:64px}
 .wres{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;font-weight:600;color:#cdb894}.wres img{width:40px}.wres.ok{color:#ffd56a}
 .backs button{position:relative;display:grid;place-items:center}.backs button.lk{filter:grayscale(.8) brightness(.55)}.backs button img{width:60%}
-.ofw{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0}
+.ofw{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0;background:radial-gradient(#0008,#000e)}
 .room{position:relative;height:100%;max-width:100%;aspect-ratio:941/1672;background:center/100% 100% no-repeat;box-shadow:0 0 30px #000}
 .oi{position:absolute;border:0;background:none;padding:0;transform:translateY(-100%)}
 .oi img{width:100%;display:block;filter:drop-shadow(0 4px 4px #000a)}
 .tro{cursor:pointer}
 .tro.sil img{filter:brightness(0) opacity(.45)}
 .oshop{position:relative;z-index:3;padding:8px 8px max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0c090700,#0c0907f2 25%)}
+.tgrid{display:flex;gap:4px;overflow-x:auto;padding:4px 2px 6px;justify-content:safe center}.tgrid .tro{flex:0 0 calc((100% - 32px) / 9);background:#0006;border:1px solid #c9a24a55;border-radius:8px;padding:3px}.tgrid .tro img{width:100%;display:block}.tgrid .tro.sil img{filter:brightness(0) opacity(.45)}
 .fsl{display:flex;gap:8px;overflow-x:auto;padding:6px 2px}
 .fs{flex:none;width:76px;border-radius:10px;border:1px solid var(--gold2);background:#1d140ee6;color:var(--gold);font:700 13px Lora;padding:6px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .fs>img{width:54px;height:54px;object-fit:contain}.fs span{display:flex;align-items:center;gap:2px}.fs span img{width:16px}.fs.own{background:#a67a2655}
@@ -273,6 +274,7 @@ html.q-med .card.lk .fr,html.q-low .card.lk .fr{opacity:.7}
 <script src="data_en.js"></script>
 <script src="cases.js"></script>
 <script src="cases2.js"></script>
+<script src="cases3.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
