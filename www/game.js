@@ -263,7 +263,7 @@ const caseUnlocked = i => S.unlockAll || i === 0 || cs(CASES[i - 1].id).solved;
 const LEVEL_MODES = ['T', 'T', 'T', 'M', 'T', 'T', 'M', 'T', 'T', 'M'];
 const MJ_T = [['small', 'medium', 'medium'], ['medium', 'medium', 'large'], ['medium', 'large', 'large']], TIER = [0, 0, 1, 1, 2, 2];
 const MJ_SIZE = TIER.map(x => MJ_T[x]);
-const MJ_TIME = { small: 150, medium: 240, large: 360 };
+const MJ_TIME = { small: 300, medium: 450, large: 600 }, MJ_GAIN = { small: 35, medium: 50, large: 70 };
 const CHESTS = [{ s: 10, c: 100, k: 'b' }, { s: 25, c: 150, back: 8, k: 'b' }, { s: 40, c: 200, k: 's' }, { s: 60, c: 250, back: 9, k: 's' }, { s: 80, c: 300, k: 's' }, { s: 100, c: 400, back: 10, k: 'g' }, { s: 130, c: 450, k: 'g' }, { s: 155, c: 500, back: 11, k: 'g' }, { s: 180, c: 800, k: 'g' }];
 const TROPHIES = [
   { id: 'tr_key', how: () => cs('hotel').solved, h: 'h_case', c: 0 }, { id: 'tr_mask', how: () => cs('teatro').solved, h: 'h_case', c: 1 },
@@ -344,7 +344,7 @@ function levelWon(ctx, stars, gained, crit) {
     onClick(o, '#ok', showDaily); return;
   }
   if (!ctx) {
-    if (crit === 'tp') S.tpWins = (S.tpWins || 0) + 1; if (crit === 'mj') S.mjWins = (S.mjWins || 0) + 1; save();
+    if (crit === 'py') S.pyWins = S.pyWins || 0; if (crit === 'tp') S.tpWins = (S.tpWins || 0) + 1; if (crit === 'mj') S.mjWins = (S.mjWins || 0) + 1; save();
     const o = modal(`<h3>${t('win')}</h3>${starsHtml(stars)}
       <p>${t('reward')}: <b style="color:var(--gold)">+${gained}</b> ${t('coins')}</p><div class="col"><button class="btn" id="ng">${t('newGame')}</button><button class="btn black" id="ex">${t('exit')}</button></div>`);
     setCoins(gained); onClick(o, '#ng', () => { o.remove(); freeAgain(); }); onClick(o, '#ex', showFree); return;
@@ -423,18 +423,24 @@ function showFinal(ci, i, again, perfect) {
 let freeAgain = () => {};
 function showFree() {
   const r = go(`<div class="shade"></div>${bar(t('free'))}<div class="scroll"><div class="modes">
+    <h4 class="grp">${t('grpClassic')}</h4>
     <button class="mode" data-m="K"><img src="${A('ace_s')}" alt=""><div><h4>${t('klondike')}</h4><div class="muted">${t('klondikeD')}</div></div></button>
+    <button class="mode" data-m="P"><img src="${A('fig_s_K')}" alt=""><div><h4>${t('pyramid')}</h4><div class="muted">${t('pyramidD')}</div></div></button>
+    <div class="panel"><div class="opt" style="border:0"><span>${t('klondike')}</span><div class="seg"><button data-d="0" class="${S.draw3 ? '' : 'on'}">${t('draw1')}</button><button data-d="1" class="${S.draw3 ? 'on' : ''}">${t('draw3')}</button></div></div></div>
+    <h4 class="grp">${t('grpCase')}</h4>
     <button class="mode" data-m="T"><img src="${A('fig_h_Q')}" alt=""><div><h4>${t('tripeaks')}</h4><div class="muted">${t('tripeaksD')}</div></div></button>
     <button class="mode" data-m="M"><img src="${A('mj_0')}" alt=""><div><h4>${t('mahjong')}</h4><div class="muted">${t('mahjongD')}</div></div></button>
-    <div class="panel"><div class="opt" style="border:0"><span>${t('klondike')}</span><div class="seg"><button data-d="0" class="${S.draw3 ? '' : 'on'}">${t('draw1')}</button><button data-d="1" class="${S.draw3 ? 'on' : ''}">${t('draw3')}</button></div></div></div>
+    <div class="panel"><div class="opt" style="border:0"><span>${t('mahjong')}</span><div class="seg">${['small', 'medium', 'large'].map(k => `<button data-z="${k}" class="${(S.mjSize || 'large') === k ? 'on' : ''}">${t('sz_' + k)}</button>`).join('')}</div></div></div>
    </div></div>`, '', 'bg_office');
   onClick(r, '#bk', showTitle);
   onClick(r, '[data-d]', b => { S.draw3 = b.dataset.d === '1'; save(); showFree(); });
+  onClick(r, '[data-z]', b => { S.mjSize = b.dataset.z; save(); showFree(); });
   onClick(r, '.mode', b => {
     const m = b.dataset.m;
     if (m === 'K') { freeAgain = () => playKlondike(Date.now() % 1e9); }
     if (m === 'T') { freeAgain = () => playTriPeaks(SEEDS.normal[Math.floor(Math.random() * SEEDS.normal.length)], null); }
-    if (m === 'M') { freeAgain = () => playMahjong('large', Date.now() % 1e9, null); }
+    if (m === 'M') { freeAgain = () => playMahjong(S.mjSize || 'large', Date.now() % 1e9, null); }
+    if (m === 'P') { freeAgain = () => playPyramid(Date.now() % 1e9); }
     freeAgain();
   });
 }
@@ -470,7 +476,7 @@ function showSettings() {
     const o = modal(`<img src="${A('back_' + i)}" style="width:40%;border-radius:10px" alt=""><p>${esc(how)}</p>${i >= 12 && i < 16 ? `<button class="btn" id="buy">${t('buy')} · 400</button><div style="height:8px"></div>` : ''}<button class="btn black" id="n">${t('cancel')}</button>`, { dismiss: true });
     onClick(o, '#n', () => o.remove()); onClick(o, '#buy', () => { if (pay(400)) { S.backs = S.backs || []; S.backs.push(i); S.back = i; save(); o.remove(); showSettings(); } });
   });
-  onClick(r, '#rt', () => { ['tp', 'kl', 'mj', 'lock', 'bomb', 'gift', 'goal'].forEach(k => delete S['tut_' + k]); save(); toast('✓'); });
+  onClick(r, '#rt', () => { ['tp', 'kl', 'mj', 'py', 'lock', 'bomb', 'gift', 'goal'].forEach(k => delete S['tut_' + k]); save(); toast('✓'); });
   onClick(r, '#rs', () => { const o = modal(`<h3>${t('reset')}</h3><p>${t('resetQ')}</p><div class="col"><button class="btn red" id="y">${t('reset')}</button><button class="btn black" id="n">${t('cancel')}</button></div>`, { dismiss: true }); onClick(o, '#n', () => o.remove()); onClick(o, '#y', () => { const l = S.lang; S = def(); S.lang = l; save(); showTitle(); }); });
 }
 
@@ -708,16 +714,95 @@ function playKlondike(seed) {
     { el: () => r.querySelector('.tools'), text: t('kl4') }]);
 }
 
+// ---------- PIRÁMIDE ----------
+// 28 cartas en 7 filas; se quitan parejas que sumen 13 (A=1, J=11, Q=12) y la K sola. 3 vueltas al mazo.
+function playPyramid(seed) {
+  const { r, board, hud } = gameShell(t('pyramid'), [{ id: 'pu', ic: 'ic_undo', l: t('undo') }, { id: 'ph', ic: 'ic_peek', l: t('hint') }, { id: 'pn', ic: 'ic_shuffle', l: t('newGame') }], 'bg_table', null);
+  const d = deal(seed), els = {}; d.forEach(c => els[c] = makeCard(board, c));
+  const val = c => rank(c) + 1, ROWS = 7, idx = (row, i) => row * (row + 1) / 2 + i;
+  let G = { P: d.slice(0, 28), rem: Array(28).fill(false), stock: d.slice(28), waste: [], pass: 1, sel: null }, over = false, helped = false;
+  const hist = [];
+  const kids = k => { let row = 0; while (idx(row + 1, 0) <= k) row++; const i = k - idx(row, 0); return row === ROWS - 1 ? [] : [idx(row + 1, i), idx(row + 1, i + 1)]; };
+  const free = k => !G.rem[k] && kids(k).every(j => G.rem[j]);
+  const wTop = () => G.waste[G.waste.length - 1];
+  const sTop = () => G.stock[G.stock.length - 1];
+  let cw, ch, W, H, BY = 0;
+  function render() {
+    W = board.clientWidth; H = board.clientHeight;
+    cw = Math.min((W - 16) / 7.4, (H - 20) / (1.4 * (1 + 6 * .5) + 1.4 * 1.25), 84); ch = cw * 1.4;
+    board.style.setProperty('--cw', cw + 'px'); board.style.setProperty('--ch', ch + 'px');
+    const gap = cw * 1.04, y0 = Math.max(10, (H - ch * 5.4) / 2.6);
+    for (let row = 0; row < ROWS; row++) for (let i = 0; i <= row; i++) {
+      const k = idx(row, i), el = els[G.P[k]]; if (G.rem[k]) { el.style.display = 'none'; continue; }
+      el.style.display = ''; place(el, W / 2 - (row + 1) * gap / 2 + i * gap, y0 + row * ch * .5, 10 + row, false);
+      el.classList.toggle('lk', !free(k)); el.classList.toggle('hl', G.sel === 'p' + k);
+    }
+    const by = BY = y0 + 6 * ch * .5 + ch + ch * .3, sx = W / 2 - cw * 1.35, wx = W / 2 + cw * .35;
+    G.stock.forEach((c, j) => { const el = els[c]; el.style.display = ''; place(el, sx - Math.min(j, 10) * .5, by - Math.min(j, 10) * .5, 100 + j, true); el.classList.remove('hl', 'lk'); });
+    const vis = new Set(G.waste.slice(-3));
+    G.waste.forEach((c, j) => { const el = els[c]; el.style.display = vis.has(c) ? '' : 'none'; place(el, wx + (j - G.waste.length + 1) * -2, by, 200 + j, false); el.classList.remove('lk'); el.classList.toggle('hl', G.sel === 'w' && c === wTop()); });
+    hud.innerHTML = `${t('stock')}: <b>${G.stock.length}</b> · ${t('passes')}: <b>${G.pass}/3</b> · ${t('left')}: <b>${G.rem.filter(x => !x).length}</b>`;
+  }
+  const snap = () => { hist.push(JSON.stringify(G)); if (hist.length > 80) hist.shift(); };
+  const cardOf = s => s === 'w' ? wTop() : G.P[+s.slice(1)];
+  const take = s => { if (s === 'w') G.waste.pop(); else G.rem[+s.slice(1)] = true; };
+  function anyMove() {
+    const av = []; for (let k = 0; k < 28; k++) if (free(k)) av.push('p' + k); if (G.waste.length) av.push('w');
+    for (const a of av) { if (val(cardOf(a)) === 13) return [a]; for (const b of av) if (a !== b && val(cardOf(a)) + val(cardOf(b)) === 13) return [a, b]; }
+    return null;
+  }
+  function check() {
+    if (over) return;
+    if (G.rem.every(x => x)) { over = true; S.pyWins = (S.pyWins || 0) + 1; save(); cascade(board); const stars = 1 + (G.pass === 1) + !helped; setTimeout(() => levelWon(null, stars, 40 + (3 - G.pass) * 20, 'py'), 1100); return; }
+    if (!anyMove() && !G.stock.length && G.pass >= 3) { over = true; setTimeout(() => levelLost(null), 400); }
+  }
+  function pick(s) {
+    const c = cardOf(s);
+    if (val(c) === 13) { snap(); take(s); G.sel = null; sfx('match'); render(); check(); cev('pair'); return; }
+    if (!G.sel) { G.sel = s; sfx('card'); render(); cev('sel'); return; }
+    if (G.sel === s) { G.sel = null; render(); return; }
+    if (val(cardOf(G.sel)) + val(c) === 13) { snap(); const a = G.sel; G.sel = null; take(a); take(s); sfx('match'); render(); check(); cev('pair'); return; }
+    G.sel = s; sfx('card'); render();
+  }
+  board.addEventListener('click', e => {
+    if (over) return; const el = e.target.closest('.card'); if (!el) return; const c = +el.dataset.c;
+    if (c === sTop()) { snap(); G.waste.push(G.stock.pop()); G.sel = null; sfx('card'); render(); check(); cev('draw'); return; }
+    if (c === wTop()) { pick('w'); return; }
+    const k = G.P.indexOf(c); if (k >= 0 && free(k)) pick('p' + k); else if (k >= 0) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 300); }
+  });
+  board.addEventListener('click', e => {
+    if (over || e.target.closest('.card') || G.stock.length || G.pass >= 3 || !G.waste.length) return;
+    const by = BY, sx = W / 2 - cw * 1.35, rr = board.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
+    if (x > sx - 6 && x < sx + cw + 6 && y > by - 6 && y < by + ch + 6) { snap(); G.stock = G.waste.reverse(); G.waste = []; G.pass++; G.sel = null; sfx('card'); render(); check(); }
+  });
+  const slot = document.createElement('div'); slot.className = 'slot'; slot.textContent = '↻'; board.appendChild(slot);
+  const slotPos = () => { const by = BY; slot.style.left = (W / 2 - cw * 1.35) + 'px'; slot.style.top = by + 'px'; slot.style.opacity = G.pass >= 3 ? .25 : 1; };
+  onClick(r, '#pu', () => { if (!hist.length || over) return; G = JSON.parse(hist.pop()); render(); slotPos(); });
+  onClick(r, '#ph', () => { const m = anyMove(); helped = true; if (!m) { const el = G.stock.length ? els[sTop()] : slot; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); toast(G.stock.length ? t('pyDraw') : t('pyRecycle'), 20); return; }
+    m.forEach(s => { const el = els[cardOf(s)]; el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1500); }); });
+  onClick(r, '#pn', () => playPyramid(Date.now() % 1e9));
+  const ro = new ResizeObserver(() => { render(); slotPos(); }); ro.observe(board); cleanup = () => ro.disconnect();
+  window.__G = () => ({ G, free, anyMove, val, cardOf });
+  render(); slotPos();
+  tutOnce('py', [
+    { el: () => board.querySelector('.card:not(.lk):not(.down)'), text: t('py1') },
+    { el: () => els[sTop()], text: t('py2') },
+    { el: () => r.querySelector('.tools'), text: t('py3') }]);
+}
+
 // ---------- MAHJONG ----------
 function layout(kind) {
+  // pirámides centradas, cada capa una casilla más pequeña por cada lado
   const P = [], rect = (x0, y0, w, h, z) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) P.push([x0 + x, y0 + y, z]); };
-  if (kind === 'small') { rect(0, 0, 6, 4, 0); rect(1, 1, 4, 2, 1); rect(2, 1, 2, 1, 2); return { P, cols: 6, rows: 4 }; }
-  if (kind === 'medium') { rect(0, 0, 6, 6, 0); rect(1, 1, 4, 4, 1); rect(2, 2, 2, 2, 2); return { P, cols: 6, rows: 6 }; }
-  rect(0, 0, 8, 6, 0); rect(1, 1, 6, 4, 1); rect(2, 2, 4, 2, 2); rect(3, 2, 2, 1, 3); return { P, cols: 8, rows: 6 };
+  const pyr = (w, h) => { let z = 0; while (w > 0 && h > 0) { rect(z, z, w, h, z); w -= 2; h -= 2; z++; } };
+  if (kind === 'small') { rect(0, 0, 8, 6, 0); rect(1, 1, 6, 4, 1); rect(2, 2, 4, 2, 2); return { P, cols: 8, rows: 6 }; }   // 80 fichas
+  if (kind === 'medium') { pyr(8, 8); return { P, cols: 8, rows: 8 }; }                                              // 120 fichas
+  pyr(9, 8); P.push([4, 3, 4]); P.push([4, 4, 4]); return { P, cols: 9, rows: 8 };                                    // 144 fichas
 }
 function mjFree(tiles, t0) {
   if (t0.gone) return false; const [x, y, z] = t0.p;
-  const at = (a, b, c) => tiles.some(q => !q.gone && q.p[0] === a && q.p[1] === b && q.p[2] === c);
+  let occ = tiles.__occ; if (!occ || tiles.__n !== tiles.reduce((a, q) => a + (q.gone ? 0 : 1), 0)) { occ = new Set(); tiles.forEach(q => { if (!q.gone) occ.add(q.p.join(',')); }); tiles.__occ = occ; tiles.__n = occ.size; }
+  const at = (a, b, c) => occ.has(a + ',' + b + ',' + c);
   if (at(x, y, z + 1)) return false; return !at(x - 1, y, z) || !at(x + 1, y, z);
 }
 function mjAssign(tiles, r) {
@@ -728,9 +813,10 @@ function mjAssign(tiles, r) {
     while (tmp.some(q => !q.gone)) { const fr = tmp.filter(q => mjFree(tmp, q)); if (fr.length < 2) { ok = false; break; } shuffleArr(fr, r); fr[0].gone = fr[1].gone = true; pairs.push([fr[0].ref, fr[1].ref]); }
     if (!ok) continue;
     const faces = shuffleArr(Array.from({ length: 72 }, (_, i) => i), r).slice(0, Math.ceil(pairs.length / 2));
-    pairs.forEach((pr, i) => pr.forEach(q => q.f = faces[i >> 1]));
+    pairs.forEach((pr, i) => pr.forEach(q => q.f = faces[i >> 1])); tiles.__occ = null;
     return true;
   }
+  tiles.__occ = null;
   // sin solución posible (fichas apiladas): se reparten en una mesa plana
   const W2 = Math.ceil(Math.sqrt(alive.length * 1.4)); alive.forEach((q, k) => { q.p = [k % W2 + 1, Math.floor(k / W2) + 1, 0]; });
   return mjAssign(tiles, r);
@@ -757,7 +843,7 @@ function playMahjong(kind, seed, ctx) {
   const timer = setInterval(hudT, 1000);
   const freePairs = () => { const fr = tiles.filter(q => mjFree(tiles, q)); for (let i = 0; i < fr.length; i++) for (let j = i + 1; j < fr.length; j++) if (fr[i].f === fr[j].f) return [fr[i], fr[j]]; return null; };
   function after() {
-    if (tiles.every(q => q.gone)) { clearInterval(timer); const secs = (Date.now() - t0) / 1000, lim = MJ_TIME[kind]; const crit = [[t('crit_win'), true], [t('crit_noHelp'), !helped], [t('obj_time').replace('{n}', Math.round(lim / 60 * 10) / 10), secs < lim]]; const stars = crit.filter(x => x[1]).length; if (ctx && ctx.daily) S.mjWins = (S.mjWins || 0) + 1; setTimeout(() => levelWon(ctx, stars, kind === 'large' ? 50 : 30, ctx && !ctx.daily ? crit : ctx ? null : 'mj'), 400); return; }
+    if (tiles.every(q => q.gone)) { clearInterval(timer); const secs = (Date.now() - t0) / 1000, lim = MJ_TIME[kind]; const crit = [[t('crit_win'), true], [t('crit_noHelp'), !helped], [t('obj_time').replace('{n}', Math.round(lim / 60 * 10) / 10), secs < lim]]; const stars = crit.filter(x => x[1]).length; if (ctx && ctx.daily) S.mjWins = (S.mjWins || 0) + 1; setTimeout(() => levelWon(ctx, stars, MJ_GAIN[kind], ctx && !ctx.daily ? crit : ctx ? null : 'mj'), 400); return; }
     if (!freePairs()) { const o = modal(`<p style="font-size:18px">${t('noMoves')}</p><button class="btn" id="ok">${t('shuffle')}</button>`); onClick(o, '#ok', () => { o.remove(); mjAssign(tiles, rng(Date.now() % 1e9)); render(); }); }
   }
   board.addEventListener('click', e => {
@@ -782,7 +868,7 @@ function playMahjong(kind, seed, ctx) {
 
 // precarga de las cartas para que no parpadeen al aparecer
 setTimeout(() => { ['card_blank', ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'back_' + S.back].forEach(n => { const i = new Image(); i.decoding = 'async'; i.src = A(n); }); }, 300);
-window.__SN = { seekEnd: () => { if (mEl) mEl.currentTime = mEl.duration - 1; }, mus: () => ({ cur: curTrack, on: musicOn, el: mEl ? { src: mEl.src.split('/').pop(), paused: mEl.paused, t: Math.round(mEl.currentTime * 10) / 10, loop: mEl.loop, gain: mGain ? mGain.gain.value : null } : null }), goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
+window.__SN = { playPyramid,  seekEnd: () => { if (mEl) mEl.currentTime = mEl.duration - 1; }, mus: () => ({ cur: curTrack, on: musicOn, el: mEl ? { src: mEl.src.split('/').pop(), paused: mEl.paused, t: Math.round(mEl.currentTime * 10) / 10, loop: mEl.loop, gain: mGain ? mGain.gain.value : null } : null }), goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel };
 function boot() {
   const pre = ['bg_title', LOGO[S.lang], 'btn_gold', 'btn_red', 'btn_black', 'ic_coin', 'ic_settings', 'ic_office', 'card_blank', 'back_' + S.back,
     ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'bg_table', 'bg_map', 'ic_undo', 'ic_wild', 'ic_peek', 'ic_shuffle'];
