@@ -161,6 +161,17 @@ function makeCard(board, c) {
   d.innerHTML = `<div class="fr">${front(c)}</div><div class="bk"></div>`; board.appendChild(d); return d;
 }
 function place(el, x, y, z, down) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.zIndex = z; el.classList.toggle('down', !!down); }
+// carta pulsada: se busca por la posición final de cada carta (no por dónde está a mitad de animación)
+function hitCard(e) {
+  const board = e.currentTarget && e.currentTarget.getBoundingClientRect ? e.currentTarget : e.target.closest('.board') || document.body, br = board.getBoundingClientRect();
+  const x = e.clientX - br.left - board.clientLeft + board.scrollLeft, y = e.clientY - br.top - board.clientTop + board.scrollTop; let best = null, bz = -1;
+  board.querySelectorAll('.card').forEach(c => { if (c.style.display === 'none') return; const l = parseFloat(c.style.left), t = parseFloat(c.style.top), z = +c.style.zIndex || 0;
+    if (x >= l && x <= l + c.offsetWidth && y >= t && y <= t + c.offsetHeight && z >= bz) { best = c; bz = z; } });
+  if (best) return best;
+  const v = e.target && e.target.closest ? e.target.closest('.card') : null; if (!v) return null;
+  const l = parseFloat(v.style.left), t = parseFloat(v.style.top), m = v.offsetWidth * .6;   // solo si la carta en movimiento ya está casi en su sitio
+  return x > l - m && x < l + v.offsetWidth + m && y > t - m && y < t + v.offsetHeight + m ? v : null;
+}
 
 const STAMP = { st_pista: { ca: 'Pista nova', en: 'New clue' }, st_inocente: { ca: 'Innocent', en: 'Innocent' }, st_culpable: { ca: 'Culpable', en: 'Guilty' } };
 const stamp = k => `<img class="stamp" src="${A(S.lang === 'es' ? k : k + '_' + S.lang)}" alt="${esc(S.lang === 'es' ? '' : STAMP[k][S.lang])}">`;
@@ -597,7 +608,7 @@ function playTriPeaks(seed, ctx, spec) {
   }
   board.addEventListener('click', e => {
     if (over) return;
-    const el = e.target.closest('.card'); if (!el) return; const c = +el.dataset.c;
+    const el = hitCard(e); if (!el) return; const c = +el.dataset.c;
     const i = G.T.indexOf(c);
     if (i >= 0 && !G.rem[i]) {
       if (!free(i)) return;
@@ -686,7 +697,7 @@ function playKlondike(seed) {
     return false;
   }
   board.addEventListener('click', e => {
-    const el = e.target.closest('.card'), sl = e.target.closest('.slot');
+    const el = hitCard(e), sl = e.target.closest('.slot');
     if (el && G.stock.includes(+el.dataset.c) || sl && !el && parseFloat(sl.style.top) < 20 && parseFloat(sl.style.left) < X(1)) {
       snap(); if (!G.stock.length) { G.stock = G.waste.reverse(); G.waste = []; } else { for (let n = 0; n < (S.draw3 ? 3 : 1) && G.stock.length; n++) G.waste.push(G.stock.pop()); } sfx('card'); render(); cev('draw'); return;
     }
@@ -742,6 +753,8 @@ function playPyramid(seed) {
     }
     const by = BY = y0 + 6 * ch * .5 + ch + ch * .3, sx = W / 2 - cw * 1.35, wx = W / 2 + cw * .35;
     G.stock.forEach((c, j) => { const el = els[c]; el.style.display = ''; place(el, sx - Math.min(j, 10) * .5, by - Math.min(j, 10) * .5, 100 + j, true); el.classList.remove('hl', 'lk'); });
+    const live = new Set([...G.stock, ...G.waste, ...G.P.filter((_, k) => !G.rem[k])]);
+    d.forEach(c => { if (!live.has(c)) { els[c].style.display = 'none'; els[c].classList.remove('hl'); } });
     const vis = new Set(G.waste.slice(-3));
     G.waste.forEach((c, j) => { const el = els[c]; el.style.display = vis.has(c) ? '' : 'none'; place(el, wx + (j - G.waste.length + 1) * -2, by, 200 + j, false); el.classList.remove('lk'); el.classList.toggle('hl', G.sel === 'w' && c === wTop()); });
     hud.innerHTML = `${t('stock')}: <b>${G.stock.length}</b> · ${t('passes')}: <b>${G.pass}/3</b> · ${t('left')}: <b>${G.rem.filter(x => !x).length}</b>`;
@@ -768,13 +781,13 @@ function playPyramid(seed) {
     G.sel = s; sfx('card'); render();
   }
   board.addEventListener('click', e => {
-    if (over) return; const el = e.target.closest('.card'); if (!el) return; const c = +el.dataset.c;
+    if (over) return; const el = hitCard(e); if (!el) return; e.__h = 1; const c = +el.dataset.c;
     if (c === sTop()) { snap(); G.waste.push(G.stock.pop()); G.sel = null; sfx('card'); render(); check(); cev('draw'); return; }
     if (c === wTop()) { pick('w'); return; }
     const k = G.P.indexOf(c); if (k >= 0 && free(k)) pick('p' + k); else if (k >= 0) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 300); }
   });
   board.addEventListener('click', e => {
-    if (over || e.target.closest('.card') || G.stock.length || G.pass >= 3 || !G.waste.length) return;
+    if (over || e.__h || hitCard(e) || G.stock.length || G.pass >= 3 || !G.waste.length) return;
     const by = BY, sx = W / 2 - cw * 1.35, rr = board.getBoundingClientRect(), x = e.clientX - rr.left, y = e.clientY - rr.top;
     if (x > sx - 6 && x < sx + cw + 6 && y > by - 6 && y < by + ch + 6) { snap(); G.stock = G.waste.reverse(); G.waste = []; G.pass++; G.sel = null; sfx('card'); render(); check(); }
   });
@@ -871,7 +884,7 @@ function playMahjong(kind, seed, ctx) {
 
 // precarga de las cartas para que no parpadeen al aparecer
 setTimeout(() => { ['card_blank', ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'back_' + S.back].forEach(n => { const i = new Image(); i.decoding = 'async'; i.src = A(n); }); }, 300);
-window.__SN = { playPyramid,  seekEnd: () => { if (mEl) mEl.currentTime = mEl.duration - 1; }, mus: () => ({ cur: curTrack, on: musicOn, el: mEl ? { src: mEl.src.split('/').pop(), paused: mEl.paused, t: Math.round(mEl.currentTime * 10) / 10, loop: mEl.loop, gain: mGain ? mGain.gain.value : null } : null }), goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel, TROPHIES, t };
+window.__SN = { playPyramid,  seekEnd: () => { if (mEl) mEl.currentTime = mEl.duration - 1; }, mus: () => ({ cur: curTrack, on: musicOn, el: mEl ? { src: mEl.src.split('/').pop(), paused: mEl.paused, t: Math.round(mEl.currentTime * 10) / 10, loop: mEl.loop, gain: mGain ? mGain.gain.value : null } : null }), goBack,  showOffice, showTitle, showCases, showCase, showBoard, showAccuse, showFree, showSettings, playTriPeaks, playKlondike, playMahjong, S: () => S, startLevel, TROPHIES, t, hitCard };
 function boot() {
   const pre = ['bg_title', LOGO[S.lang], 'btn_gold', 'btn_red', 'btn_black', 'ic_coin', 'ic_settings', 'ic_office', 'card_blank', 'back_' + S.back,
     ...SU.map(x => 'suit_' + x), ...SU.map(x => 'ace_' + x), ...SU.flatMap(x => ['J', 'Q', 'K'].map(r => 'fig_' + x + '_' + r)), 'bg_table', 'bg_map', 'ic_undo', 'ic_wild', 'ic_peek', 'ic_shuffle'];
