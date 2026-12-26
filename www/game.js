@@ -163,6 +163,7 @@ function makeCard(board, c) {
 function place(el, x, y, z, down) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.zIndex = z; el.classList.toggle('down', !!down); }
 // carta pulsada: se busca por la posición final de cada carta (no por dónde está a mitad de animación)
 function hitCard(e) {
+  if (!e.clientX && !e.clientY) return e.target && e.target.closest ? e.target.closest('.card') : null;   // clic sin coordenadas (accesibilidad, teclado)
   const board = e.currentTarget && e.currentTarget.getBoundingClientRect ? e.currentTarget : e.target.closest('.board') || document.body, br = board.getBoundingClientRect();
   const x = e.clientX - br.left - board.clientLeft + board.scrollLeft, y = e.clientY - br.top - board.clientTop + board.scrollTop; let best = null, bz = -1;
   board.querySelectorAll('.card').forEach(c => { if (c.style.display === 'none') return; const l = parseFloat(c.style.left), t = parseFloat(c.style.top), z = +c.style.zIndex || 0;
@@ -864,7 +865,7 @@ function playMahjong(kind, seed, ctx) {
   }
   board.addEventListener('click', e => {
     const el = e.target.closest('.tile'); if (!el) return; const q = tiles[+el.dataset.i];
-    if (q.gone || !mjFree(tiles, q)) { el.classList.add('hint'); setTimeout(() => el.classList.remove('hint'), 400); sfx('bad'); return; }
+    if (q.gone || !mjFree(tiles, q)) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); sfx('bad'); return; }
     if (sel === q) { sel = null; render(); return; }
     if (sel && sel.f === q.f) { hist.push([tiles.indexOf(sel), tiles.indexOf(q)]); sel.gone = q.gone = true; sel = null; sfx('match'); render(); after(); cev('match'); return; }
     sel = q; sfx('card'); render(); cev('sel');
